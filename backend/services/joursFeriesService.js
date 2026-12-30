@@ -4,6 +4,7 @@
  */
 
 const { FermetureExceptionnelle } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Calcule la date de Pâques (algorithme de Meeus/Jones/Butcher)
@@ -252,7 +253,7 @@ async function importerJoursFeries(siteId, pays, annee) {
     };
 
   } catch (error) {
-    console.error('Erreur import jours fériés:', error);
+    logger.error('Erreur import jours fériés:', error);
     return { success: false, message: error.message };
   }
 }

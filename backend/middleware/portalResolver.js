@@ -11,6 +11,7 @@
 const path = require('path');
 const fs = require('fs');
 const portalSettingsService = require('../services/portalSettingsService');
+const logger = require('../utils/logger');
 
 // Chemin vers les themes
 const THEMES_PATH = path.join(__dirname, '../../frontend/themes');
@@ -149,10 +150,10 @@ function createPortalThemeResolverMiddleware(frontendPath) {
     const portal = req.portal;
     const portalSlug = portal?.slug;
 
-    console.log(`[PortalResolver] Portal: ${portalSlug}, Theme: ${themeCode}, Page: ${requestedFile}`);
+    logger.info(`[PortalResolver] Portal: ${portalSlug}, Theme: ${themeCode}, Page: ${requestedFile}`);
 
     if (!OVERRIDABLE_PAGES.includes(requestedFile)) {
-      console.log(`[PortalResolver] Not overridable, skipping`);
+      logger.info(`[PortalResolver] Not overridable, skipping`);
       return next();
     }
 
@@ -183,7 +184,7 @@ function createPortalThemeResolverMiddleware(frontendPath) {
           try {
             portalParams = await portalSettingsService.getResolvedPortalParams(portal);
           } catch (err) {
-            console.error('[PortalResolver] Erreur recuperation params:', err.message);
+            logger.error('[PortalResolver] Erreur recuperation params:', err.message);
           }
         }
 
@@ -191,7 +192,7 @@ function createPortalThemeResolverMiddleware(frontendPath) {
         let html = fs.readFileSync(filePath, 'utf8');
         html = injectPortalPrefix(html, portalSlug, portalParams);
 
-        console.log(`[PortalResolver] Serving modified theme file: ${filePath}`);
+        logger.info(`[PortalResolver] Serving modified theme file: ${filePath}`);
         res.type('html').send(html);
         return;
       }
@@ -199,7 +200,7 @@ function createPortalThemeResolverMiddleware(frontendPath) {
       // Si le fichier n'existe pas, 404
       next();
     } catch (error) {
-      console.error('Erreur portal resolver:', error.message);
+      logger.error('Erreur portal resolver:', error.message);
       next();
     }
   };

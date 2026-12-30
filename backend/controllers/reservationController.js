@@ -12,6 +12,8 @@ const { Reservation, Utilisateur, Jeu, Livre, Film, Disque, Emprunt, ParametresF
 const { Op, Transaction } = require('sequelize');
 const limiteReservationService = require('../services/limiteReservationService');
 const eventTriggerService = require('../services/eventTriggerService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // Configuration des modules pour la reservation multi-collection
 const RESERVATION_MODULES = {
@@ -187,10 +189,10 @@ const getAllReservations = async (req, res) => {
       stats
     });
   } catch (error) {
-    console.error('Get reservations error:', error);
+    logger.error('Get reservations error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -230,10 +232,10 @@ const getReservationById = async (req, res) => {
 
     res.json({ reservation: data });
   } catch (error) {
-    console.error('Get reservation error:', error);
+    logger.error('Get reservation error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -283,10 +285,10 @@ const getReservationsByUtilisateur = async (req, res) => {
 
     res.json({ reservations: reservationsWithDetails });
   } catch (error) {
-    console.error('Get reservations by user error:', error);
+    logger.error('Get reservations by user error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -424,7 +426,7 @@ const createReservation = async (req, res) => {
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Create reservation error:', error);
+    logger.error('Create reservation error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -435,7 +437,7 @@ const createReservation = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -525,7 +527,7 @@ const cancelReservation = async (req, res) => {
         await nextInQueue.save();
       }
     } catch (err) {
-      console.error('Error updating next in queue:', err);
+      logger.error('Error updating next in queue:', err);
     }
 
     // Trigger notification d'annulation (hors transaction)
@@ -537,7 +539,7 @@ const cancelReservation = async (req, res) => {
         article
       });
     } catch (err) {
-      console.error('Error triggering RESERVATION_ANNULEE:', err);
+      logger.error('Error triggering RESERVATION_ANNULEE:', err);
     }
 
     res.json({
@@ -547,10 +549,10 @@ const cancelReservation = async (req, res) => {
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Cancel reservation error:', error);
+    logger.error('Cancel reservation error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -651,10 +653,10 @@ const convertToEmprunt = async (req, res) => {
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Convert reservation error:', error);
+    logger.error('Convert reservation error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -704,7 +706,7 @@ const prolongerReservation = async (req, res) => {
         joursAjoutes: jours
       });
     } catch (err) {
-      console.error('Error triggering RESERVATION_PROLONGEE:', err);
+      logger.error('Error triggering RESERVATION_PROLONGEE:', err);
     }
 
     res.json({
@@ -713,10 +715,10 @@ const prolongerReservation = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Prolonger reservation error:', error);
+    logger.error('Prolonger reservation error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -755,10 +757,10 @@ const validerLimites = async (req, res) => {
     res.json(validation);
 
   } catch (error) {
-    console.error('Validate limits error:', error);
+    logger.error('Validate limits error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -783,10 +785,10 @@ const getLimitesSummary = async (req, res) => {
     res.json(summary);
 
   } catch (error) {
-    console.error('Get limits summary error:', error);
+    logger.error('Get limits summary error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -864,7 +866,7 @@ const marquerPrete = async (req, res) => {
         dateExpiration: reservation.date_expiration
       });
     } catch (err) {
-      console.error('Error triggering RESERVATION_PRETE:', err);
+      logger.error('Error triggering RESERVATION_PRETE:', err);
     }
 
     res.json({
@@ -874,10 +876,10 @@ const marquerPrete = async (req, res) => {
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Marquer prete error:', error);
+    logger.error('Marquer prete error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -927,10 +929,10 @@ const getReservationsForArticle = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get reservations for article error:', error);
+    logger.error('Get reservations for article error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -977,7 +979,7 @@ const notifierUsager = async (req, res) => {
         dateExpiration: reservation.date_expiration
       });
     } catch (err) {
-      console.error('Error triggering RESERVATION_RAPPEL:', err);
+      logger.error('Error triggering RESERVATION_RAPPEL:', err);
       return res.status(500).json({
         error: 'Notification error',
         message: 'Erreur lors de l\'envoi de la notification'
@@ -990,10 +992,10 @@ const notifierUsager = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Notifier usager error:', error);
+    logger.error('Notifier usager error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -1091,10 +1093,10 @@ const deplacerDansFile = async (req, res) => {
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Deplacer dans file error:', error);
+    logger.error('Deplacer dans file error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

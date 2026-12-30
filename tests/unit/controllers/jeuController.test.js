@@ -23,11 +23,17 @@ const createMocks = (body = {}, params = {}, query = {}) => {
 
 // Mock des modeles Sequelize
 jest.mock('../../../backend/models', () => ({
+  sequelize: {
+    transaction: jest.fn()
+  },
   Jeu: {
     findAll: jest.fn(),
     findByPk: jest.fn(),
     findAndCountAll: jest.fn(),
     create: jest.fn()
+  },
+  JeuEan: {
+    findAll: jest.fn()
   },
   Emprunt: {
     count: jest.fn()
@@ -122,6 +128,18 @@ const {
   JeuCategorie, JeuTheme, JeuMecanisme, JeuLangue,
   JeuEditeur, JeuAuteur, JeuIllustrateur
 } = require('../../../backend/models');
+const { sequelize: mockSequelize } = require('../../../backend/models');
+
+// Transaction simulee pour create/update (resetMocks: valeur redefinie avant chaque test)
+beforeEach(() => {
+  mockSequelize.transaction.mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() });
+});
+const { JeuEan } = require('../../../backend/models');
+
+// La recherche texte interroge aussi les EAN alternatifs (resetMocks: valeur a redefinir avant chaque test)
+beforeEach(() => {
+  JeuEan.findAll.mockResolvedValue([]);
+});
 const eanLookupService = require('../../../backend/services/eanLookupService');
 
 describe('jeuController - getAllJeux', () => {
@@ -468,7 +486,7 @@ describe('jeuController - getJeuById', () => {
           model: Emprunt,
           as: 'emprunts',
           include: expect.arrayContaining([
-            expect.objectContaining({ model: Utilisateur, as: 'adherent' })
+            expect.objectContaining({ model: Utilisateur, as: 'utilisateur' })
           ])
         })
       ])
@@ -548,7 +566,8 @@ describe('jeuController - createJeu', () => {
         nb_joueurs_min: 3,
         nb_joueurs_max: 4,
         statut: 'disponible'
-      })
+      }),
+      { transaction: expect.anything() }
     );
 
     expect(res.status).toHaveBeenCalledWith(201);
@@ -613,7 +632,8 @@ describe('jeuController - createJeu', () => {
         emplacement_id: 1,
         gamme_id: 2,
         statut: 'disponible'
-      })
+      }),
+      { transaction: expect.anything() }
     );
   });
 
@@ -650,28 +670,28 @@ describe('jeuController - createJeu', () => {
 
     await jeuController.createJeu(req, res);
 
-    expect(JeuCategorie.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuCategorie.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuCategorie.bulkCreate).toHaveBeenCalledWith([
       { jeu_id: 1, categorie_id: 1 },
       { jeu_id: 1, categorie_id: 2 }
-    ]);
+    ], { transaction: expect.anything() });
 
-    expect(JeuTheme.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuTheme.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuTheme.bulkCreate).toHaveBeenCalledWith([
       { jeu_id: 1, theme_id: 3 }
-    ]);
+    ], { transaction: expect.anything() });
 
-    expect(JeuMecanisme.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuMecanisme.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuMecanisme.bulkCreate).toHaveBeenCalledWith([
       { jeu_id: 1, mecanisme_id: 4 },
       { jeu_id: 1, mecanisme_id: 5 }
-    ]);
+    ], { transaction: expect.anything() });
 
-    expect(JeuAuteur.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuAuteur.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuAuteur.bulkCreate).toHaveBeenCalledWith([
       { jeu_id: 1, auteur_id: 1 },
       { jeu_id: 1, auteur_id: 2 }
-    ]);
+    ], { transaction: expect.anything() });
   });
 
   it('devrait gerer le champ categorie legacy', async () => {
@@ -689,7 +709,8 @@ describe('jeuController - createJeu', () => {
     expect(Jeu.create).toHaveBeenCalledWith(
       expect.objectContaining({
         categories: 'Strategie'
-      })
+      }),
+      { transaction: expect.anything() }
     );
   });
 
@@ -885,19 +906,19 @@ describe('jeuController - updateJeu', () => {
 
     await jeuController.updateJeu(req, res);
 
-    expect(JeuCategorie.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuCategorie.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuCategorie.bulkCreate).toHaveBeenCalledWith([
       { jeu_id: 1, categorie_id: 2 },
       { jeu_id: 1, categorie_id: 3 }
-    ]);
+    ], { transaction: expect.anything() });
 
-    expect(JeuTheme.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuTheme.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuTheme.bulkCreate).not.toHaveBeenCalled();
 
-    expect(JeuAuteur.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 } });
+    expect(JeuAuteur.destroy).toHaveBeenCalledWith({ where: { jeu_id: 1 }, transaction: expect.anything() });
     expect(JeuAuteur.bulkCreate).toHaveBeenCalledWith([
       { jeu_id: 1, auteur_id: 5 }
-    ]);
+    ], { transaction: expect.anything() });
   });
 
   it('devrait gerer les valeurs undefined sans les modifier', async () => {

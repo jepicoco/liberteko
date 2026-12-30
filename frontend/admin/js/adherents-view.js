@@ -159,12 +159,51 @@ function fillViewModal(adherent, stats) {
     document.getElementById('view_stat_emprunts_retard').textContent = stats.stats.empruntsEnRetard || 0;
   }
 
-  // Cotisations (TODO: à implémenter quand API disponible)
-  document.getElementById('view_cotisations_list').innerHTML =
-    '<p class="text-muted"><i class="bi bi-info-circle"></i> Fonctionnalité à venir</p>';
+  // Cotisations de l'usager (chargement asynchrone)
+  loadAdherentCotisations(adherent.id);
 
   // Configuration des boutons d'action
   setupViewModalActions(adherent);
+}
+
+/**
+ * Charge et affiche les cotisations de l'usager dans la modal de consultation
+ */
+async function loadAdherentCotisations(adherentId) {
+  const container = document.getElementById('view_cotisations_list');
+  if (!container) return;
+  container.innerHTML = '<div class="text-center text-muted py-2"><span class="spinner-border spinner-border-sm"></span></div>';
+
+  try {
+    const data = await apiRequest(`/cotisations?adherent_id=${adherentId}`);
+    const cotisations = Array.isArray(data) ? data : (data.cotisations || []);
+
+    if (cotisations.length === 0) {
+      container.innerHTML = '<p class="text-muted mb-0"><i class="bi bi-info-circle"></i> Aucune cotisation enregistrée</p>';
+      return;
+    }
+
+    const badgeClass = (statut) => ({ en_cours: 'success', a_venir: 'info', expiree: 'secondary', annulee: 'danger' }[statut] || 'secondary');
+    const rows = cotisations.slice(0, 10).map(c => `
+      <tr>
+        <td>${formatDate(c.periode_debut)} → ${formatDate(c.periode_fin)}</td>
+        <td>${escapeHtml(c.tarif?.libelle || c.type || '-')}</td>
+        <td class="text-end">${formatMontant(c.montant_paye ?? c.montant)}</td>
+        <td><span class="badge bg-${badgeClass(c.statut)}">${escapeHtml(c.statut || '')}</span></td>
+      </tr>`).join('');
+
+    container.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Période</th><th>Tarif</th><th class="text-end">Montant</th><th>Statut</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      ${cotisations.length > 10 ? `<small class="text-muted">${cotisations.length - 10} cotisation(s) plus ancienne(s) non affichée(s)</small>` : ''}`;
+  } catch (error) {
+    console.error('Erreur chargement cotisations:', error);
+    container.innerHTML = '<p class="text-danger mb-0">Impossible de charger les cotisations</p>';
+  }
 }
 
 /**
@@ -246,9 +285,16 @@ async function sendEmailToAdherent(adherent) {
   });
 
   if (result.isConfirmed) {
-    // TODO: Appel API pour envoyer l'email
-    showToast(`Email envoyé à ${adherent.email}`, 'success');
-    console.log('Envoi email:', result.value);
+    try {
+      await apiRequest(`/adherents/${adherent.id}/send-email`, {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'custom', subject: result.value.objet, body: result.value.message })
+      });
+      showToast(`Email envoyé à ${adherent.email}`, 'success');
+    } catch (error) {
+      console.error('Erreur envoi email:', error);
+      showToast(error.message || 'Erreur lors de l\'envoi de l\'email', 'error');
+    }
   }
 }
 
@@ -297,9 +343,16 @@ async function sendSMSToAdherent(adherent) {
   });
 
   if (result.isConfirmed) {
-    // TODO: Appel API pour envoyer le SMS
-    showToast(`SMS envoyé au ${adherent.telephone}`, 'success');
-    console.log('Envoi SMS:', result.value);
+    try {
+      await apiRequest(`/adherents/${adherent.id}/send-sms`, {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'custom', body: result.value.message })
+      });
+      showToast(`SMS envoyé au ${adherent.telephone}`, 'success');
+    } catch (error) {
+      console.error('Erreur envoi SMS:', error);
+      showToast(error.message || 'Erreur lors de l\'envoi du SMS', 'error');
+    }
   }
 }
 
@@ -307,9 +360,7 @@ async function sendSMSToAdherent(adherent) {
  * Cree une cotisation pour l'usager
  */
 function createCotisationForAdherent(adherent) {
-  showToast('Redirection vers la création de cotisation...', 'info');
-  // TODO: Rediriger vers page cotisations avec pré-remplissage adherent_id
-  console.log('Créer cotisation pour:', adherent.id);
+  // La page cotisations lit le parametre adherent_id et preselectionne l'usager
   window.location.href = `/admin/cotisations.html?adherent_id=${adherent.id}`;
 }
 
@@ -317,9 +368,7 @@ function createCotisationForAdherent(adherent) {
  * Cree un emprunt pour l'usager
  */
 function createEmpruntForAdherent(adherent) {
-  showToast('Redirection vers la création d\'emprunt...', 'info');
-  // TODO: Rediriger vers page emprunts avec pré-remplissage adherent_id
-  console.log('Créer emprunt pour:', adherent.id);
+  // La page emprunts lit le parametre adherent_id et preselectionne l'usager
   window.location.href = `/admin/emprunts.html?adherent_id=${adherent.id}`;
 }
 

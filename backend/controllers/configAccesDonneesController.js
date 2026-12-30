@@ -7,8 +7,8 @@ const { ConfigurationAccesDonnees } = require('../models');
 const accesControleService = require('../services/accesControleService');
 const logger = require('../utils/logger');
 
-// Roles disponibles (hors usager)
-const ROLES = ['benevole', 'agent', 'gestionnaire', 'comptable', 'administrateur'];
+// Roles disponibles (hors usager) : source unique dans constants/roles.js
+const { ROLES_STAFF: ROLES } = require('../constants/roles');
 
 /**
  * Obtient la configuration actuelle

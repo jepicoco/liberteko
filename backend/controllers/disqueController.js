@@ -12,9 +12,15 @@ const {
   EmplacementDisque,
   DisqueArtiste,
   DisqueGenre,
-  Emprunt
+  Emprunt,
+  sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
+const { clampLimit } = require('../utils/pagination');
+const { withTransaction } = require('../utils/transaction');
+const { createReferentielCrud } = require('../utils/referentielCrud');
 
 // Include configuration for queries
 const getDisqueIncludes = () => [
@@ -81,8 +87,8 @@ const getAllDisques = async (req, res) => {
     const { count, rows } = await Disque.findAndCountAll({
       where,
       include: includes,
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit: clampLimit(limit),
+      offset: parseInt(offset) || 0,
       order: [['titre', 'ASC']],
       distinct: true
     });
@@ -92,15 +98,15 @@ const getAllDisques = async (req, res) => {
       pagination: {
         total: count,
         page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(count / limit)
+        limit: clampLimit(limit),
+        totalPages: Math.ceil(count / clampLimit(limit))
       }
     });
   } catch (error) {
-    console.error('Get all disques error:', error);
+    logger.error('Get all disques error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -121,10 +127,10 @@ const getDisqueById = async (req, res) => {
 
     res.json(disque);
   } catch (error) {
-    console.error('Get disque by ID error:', error);
+    logger.error('Get disque by ID error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -158,45 +164,49 @@ const createDisque = async (req, res) => {
       genres
     } = req.body;
 
-    // Create disque
-    const disque = await Disque.create({
-      titre,
-      titre_original,
-      annee_sortie,
-      nb_pistes,
-      duree_totale,
-      ean,
-      catalogue_number,
-      image_url,
-      description,
-      format_id: format_id || null,
-      label_id: label_id || null,
-      emplacement_id: emplacement_id || null,
-      statut: statut || 'disponible',
-      etat: etat || 'bon',
-      date_acquisition,
-      prix_indicatif,
-      prix_achat,
-      notes,
-      // Structure proprietaire
-      structure_id: req.structureId || null
-    });
+    // Création + artistes + genres dans une même transaction (tout ou rien)
+    const disque = await withTransaction(sequelize, async (transaction) => {
+      const nouveauDisque = await Disque.create({
+        titre,
+        titre_original,
+        annee_sortie,
+        nb_pistes,
+        duree_totale,
+        ean,
+        catalogue_number,
+        image_url,
+        description,
+        format_id: format_id || null,
+        label_id: label_id || null,
+        emplacement_id: emplacement_id || null,
+        statut: statut || 'disponible',
+        etat: etat || 'bon',
+        date_acquisition,
+        prix_indicatif,
+        prix_achat,
+        notes,
+        // Structure proprietaire
+        structure_id: req.structureId || null
+      }, { transaction });
 
-    // Add artistes
-    if (artistes && artistes.length > 0) {
-      for (const art of artistes) {
-        await DisqueArtiste.create({
-          disque_id: disque.id,
-          artiste_id: art.id || art,
-          role: art.role || 'principal'
-        });
+      // Add artistes
+      if (artistes && artistes.length > 0) {
+        for (const art of artistes) {
+          await DisqueArtiste.create({
+            disque_id: nouveauDisque.id,
+            artiste_id: art.id || art,
+            role: art.role || 'principal'
+          }, { transaction });
+        }
       }
-    }
 
-    // Add genres
-    if (genres && genres.length > 0) {
-      await disque.setGenresRef(genres);
-    }
+      // Add genres
+      if (genres && genres.length > 0) {
+        await nouveauDisque.setGenresRef(genres, { transaction });
+      }
+
+      return nouveauDisque;
+    });
 
     // Fetch complete disque with associations
     const fullDisque = await Disque.findByPk(disque.id, {
@@ -205,10 +215,10 @@ const createDisque = async (req, res) => {
 
     res.status(201).json(fullDisque);
   } catch (error) {
-    console.error('Create disque error:', error);
+    logger.error('Create disque error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -248,46 +258,49 @@ const updateDisque = async (req, res) => {
       genres
     } = req.body;
 
-    // Update disque fields
-    await disque.update({
-      titre,
-      titre_original,
-      annee_sortie,
-      nb_pistes,
-      duree_totale,
-      ean,
-      catalogue_number,
-      image_url,
-      description,
-      format_id: format_id || null,
-      label_id: label_id || null,
-      emplacement_id: emplacement_id || null,
-      statut,
-      etat,
-      date_acquisition,
-      prix_indicatif,
-      prix_achat,
-      notes
-    });
+    // Mise à jour + artistes + genres dans une même transaction (tout ou rien)
+    await withTransaction(sequelize, async (transaction) => {
+      // Update disque fields
+      await disque.update({
+        titre,
+        titre_original,
+        annee_sortie,
+        nb_pistes,
+        duree_totale,
+        ean,
+        catalogue_number,
+        image_url,
+        description,
+        format_id: format_id || null,
+        label_id: label_id || null,
+        emplacement_id: emplacement_id || null,
+        statut,
+        etat,
+        date_acquisition,
+        prix_indicatif,
+        prix_achat,
+        notes
+      }, { transaction });
 
-    // Update artistes
-    if (artistes !== undefined) {
-      await DisqueArtiste.destroy({ where: { disque_id: disque.id } });
-      if (artistes && artistes.length > 0) {
-        for (const art of artistes) {
-          await DisqueArtiste.create({
-            disque_id: disque.id,
-            artiste_id: art.id || art,
-            role: art.role || 'principal'
-          });
+      // Update artistes
+      if (artistes !== undefined) {
+        await DisqueArtiste.destroy({ where: { disque_id: disque.id }, transaction });
+        if (artistes && artistes.length > 0) {
+          for (const art of artistes) {
+            await DisqueArtiste.create({
+              disque_id: disque.id,
+              artiste_id: art.id || art,
+              role: art.role || 'principal'
+            }, { transaction });
+          }
         }
       }
-    }
 
-    // Update genres
-    if (genres !== undefined) {
-      await disque.setGenresRef(genres || []);
-    }
+      // Update genres
+      if (genres !== undefined) {
+        await disque.setGenresRef(genres || [], { transaction });
+      }
+    });
 
     // Fetch updated disque
     const fullDisque = await Disque.findByPk(disque.id, {
@@ -296,10 +309,10 @@ const updateDisque = async (req, res) => {
 
     res.json(fullDisque);
   } catch (error) {
-    console.error('Update disque error:', error);
+    logger.error('Update disque error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -334,10 +347,10 @@ const deleteDisque = async (req, res) => {
     await disque.destroy();
     res.json({ message: 'Disque deleted successfully' });
   } catch (error) {
-    console.error('Delete disque error:', error);
+    logger.error('Delete disque error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -373,10 +386,10 @@ const getStats = async (req, res) => {
       emplacements: emplacementsCount
     });
   } catch (error) {
-    console.error('Get stats error:', error);
+    logger.error('Get stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -394,8 +407,8 @@ const getGenres = async (req, res) => {
     });
     res.json({ genres });
   } catch (error) {
-    console.error('Get genres error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get genres error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
@@ -410,8 +423,8 @@ const getFormats = async (req, res) => {
     });
     res.json({ formats });
   } catch (error) {
-    console.error('Get formats error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get formats error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
@@ -434,8 +447,8 @@ const getLabels = async (req, res) => {
     });
     res.json({ labels });
   } catch (error) {
-    console.error('Get labels error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get labels error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
@@ -450,8 +463,8 @@ const getEmplacements = async (req, res) => {
     });
     res.json({ emplacements });
   } catch (error) {
-    console.error('Get emplacements error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get emplacements error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
@@ -478,335 +491,36 @@ const getArtistes = async (req, res) => {
     });
     res.json({ artistes });
   } catch (error) {
-    console.error('Get artistes error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get artistes error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
-/**
- * Create artiste
- */
-const createArtiste = async (req, res) => {
-  try {
-    const artiste = await Artiste.create(req.body);
-    res.status(201).json(artiste);
-  } catch (error) {
-    console.error('Create artiste error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
+// ============ CRUD RÉFÉRENTIELS (factory partagée) ============
+// create / update / remove / toggle générés par createReferentielCrud :
+// doublons → 400, usage avant suppression → 400, erreurs serveur masquées en production.
 
-/**
- * Create label
- */
-const createLabel = async (req, res) => {
-  try {
-    const label = await LabelDisque.create(req.body);
-    res.status(201).json(label);
-  } catch (error) {
-    console.error('Create label error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-// ============ CRUD COMPLET RÉFÉRENTIELS ============
-
-// === GENRES ===
-const createGenre = async (req, res) => {
-  try {
-    const genre = await GenreMusical.create(req.body);
-    res.status(201).json(genre);
-  } catch (error) {
-    console.error('Create genre error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un genre avec ce nom existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const updateGenre = async (req, res) => {
-  try {
-    const genre = await GenreMusical.findByPk(req.params.id);
-    if (!genre) {
-      return res.status(404).json({ error: 'Genre non trouve' });
-    }
-    await genre.update(req.body);
-    res.json(genre);
-  } catch (error) {
-    console.error('Update genre error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un genre avec ce nom existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const deleteGenre = async (req, res) => {
-  try {
-    const genre = await GenreMusical.findByPk(req.params.id);
-    if (!genre) {
-      return res.status(404).json({ error: 'Genre non trouve' });
-    }
-    // Verifier si utilise
-    const count = await DisqueGenre.count({ where: { genre_id: req.params.id } });
-    if (count > 0) {
-      return res.status(400).json({
-        error: `Ce genre est utilise par ${count} disque(s). Desactivez-le plutot.`
-      });
-    }
-    await genre.destroy();
-    res.json({ message: 'Genre supprime' });
-  } catch (error) {
-    console.error('Delete genre error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const toggleGenre = async (req, res) => {
-  try {
-    const genre = await GenreMusical.findByPk(req.params.id);
-    if (!genre) {
-      return res.status(404).json({ error: 'Genre non trouve' });
-    }
-    await genre.update({ actif: !genre.actif });
-    res.json(genre);
-  } catch (error) {
-    console.error('Toggle genre error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-// === FORMATS ===
-const createFormat = async (req, res) => {
-  try {
-    const format = await FormatDisque.create(req.body);
-    res.status(201).json(format);
-  } catch (error) {
-    console.error('Create format error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un format avec ce nom existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const updateFormat = async (req, res) => {
-  try {
-    const format = await FormatDisque.findByPk(req.params.id);
-    if (!format) {
-      return res.status(404).json({ error: 'Format non trouve' });
-    }
-    await format.update(req.body);
-    res.json(format);
-  } catch (error) {
-    console.error('Update format error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un format avec ce nom existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const deleteFormat = async (req, res) => {
-  try {
-    const format = await FormatDisque.findByPk(req.params.id);
-    if (!format) {
-      return res.status(404).json({ error: 'Format non trouve' });
-    }
-    const count = await Disque.count({ where: { format_id: req.params.id } });
-    if (count > 0) {
-      return res.status(400).json({
-        error: `Ce format est utilise par ${count} disque(s). Desactivez-le plutot.`
-      });
-    }
-    await format.destroy();
-    res.json({ message: 'Format supprime' });
-  } catch (error) {
-    console.error('Delete format error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const toggleFormat = async (req, res) => {
-  try {
-    const format = await FormatDisque.findByPk(req.params.id);
-    if (!format) {
-      return res.status(404).json({ error: 'Format non trouve' });
-    }
-    await format.update({ actif: !format.actif });
-    res.json(format);
-  } catch (error) {
-    console.error('Toggle format error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-// === EMPLACEMENTS ===
-const createEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementDisque.create(req.body);
-    res.status(201).json(emplacement);
-  } catch (error) {
-    console.error('Create emplacement error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un emplacement avec ce libelle existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const updateEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementDisque.findByPk(req.params.id);
-    if (!emplacement) {
-      return res.status(404).json({ error: 'Emplacement non trouve' });
-    }
-    await emplacement.update(req.body);
-    res.json(emplacement);
-  } catch (error) {
-    console.error('Update emplacement error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un emplacement avec ce libelle existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const deleteEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementDisque.findByPk(req.params.id);
-    if (!emplacement) {
-      return res.status(404).json({ error: 'Emplacement non trouve' });
-    }
-    const count = await Disque.count({ where: { emplacement_id: req.params.id } });
-    if (count > 0) {
-      return res.status(400).json({
-        error: `Cet emplacement est utilise par ${count} disque(s). Desactivez-le plutot.`
-      });
-    }
-    await emplacement.destroy();
-    res.json({ message: 'Emplacement supprime' });
-  } catch (error) {
-    console.error('Delete emplacement error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const toggleEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementDisque.findByPk(req.params.id);
-    if (!emplacement) {
-      return res.status(404).json({ error: 'Emplacement non trouve' });
-    }
-    await emplacement.update({ actif: !emplacement.actif });
-    res.json(emplacement);
-  } catch (error) {
-    console.error('Toggle emplacement error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-// === ARTISTES ===
-const updateArtiste = async (req, res) => {
-  try {
-    const artiste = await Artiste.findByPk(req.params.id);
-    if (!artiste) {
-      return res.status(404).json({ error: 'Artiste non trouve' });
-    }
-    await artiste.update(req.body);
-    res.json(artiste);
-  } catch (error) {
-    console.error('Update artiste error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const deleteArtiste = async (req, res) => {
-  try {
-    const artiste = await Artiste.findByPk(req.params.id);
-    if (!artiste) {
-      return res.status(404).json({ error: 'Artiste non trouve' });
-    }
-    const count = await DisqueArtiste.count({ where: { artiste_id: req.params.id } });
-    if (count > 0) {
-      return res.status(400).json({
-        error: `Cet artiste est utilise par ${count} disque(s). Desactivez-le plutot.`
-      });
-    }
-    await artiste.destroy();
-    res.json({ message: 'Artiste supprime' });
-  } catch (error) {
-    console.error('Delete artiste error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const toggleArtiste = async (req, res) => {
-  try {
-    const artiste = await Artiste.findByPk(req.params.id);
-    if (!artiste) {
-      return res.status(404).json({ error: 'Artiste non trouve' });
-    }
-    await artiste.update({ actif: !artiste.actif });
-    res.json(artiste);
-  } catch (error) {
-    console.error('Toggle artiste error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-// === LABELS ===
-const updateLabel = async (req, res) => {
-  try {
-    const label = await LabelDisque.findByPk(req.params.id);
-    if (!label) {
-      return res.status(404).json({ error: 'Label non trouve' });
-    }
-    await label.update(req.body);
-    res.json(label);
-  } catch (error) {
-    console.error('Update label error:', error);
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'Un label avec ce nom existe deja' });
-    }
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const deleteLabel = async (req, res) => {
-  try {
-    const label = await LabelDisque.findByPk(req.params.id);
-    if (!label) {
-      return res.status(404).json({ error: 'Label non trouve' });
-    }
-    const count = await Disque.count({ where: { label_id: req.params.id } });
-    if (count > 0) {
-      return res.status(400).json({
-        error: `Ce label est utilise par ${count} disque(s). Desactivez-le plutot.`
-      });
-    }
-    await label.destroy();
-    res.json({ message: 'Label supprime' });
-  } catch (error) {
-    console.error('Delete label error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
-
-const toggleLabel = async (req, res) => {
-  try {
-    const label = await LabelDisque.findByPk(req.params.id);
-    if (!label) {
-      return res.status(404).json({ error: 'Label non trouve' });
-    }
-    await label.update({ actif: !label.actif });
-    res.json(label);
-  } catch (error) {
-    console.error('Toggle label error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
-  }
-};
+const genreCrud = createReferentielCrud(GenreMusical, {
+  label: 'Genre',
+  usages: [{ model: DisqueGenre, field: 'genre_id', label: 'disque(s)' }]
+});
+const formatCrud = createReferentielCrud(FormatDisque, {
+  label: 'Format',
+  usages: [{ model: Disque, field: 'format_id', label: 'disque(s)' }]
+});
+const emplacementCrud = createReferentielCrud(EmplacementDisque, {
+  label: 'Emplacement',
+  duplicateMessage: 'Un emplacement avec ce libellé existe déjà',
+  usages: [{ model: Disque, field: 'emplacement_id', label: 'disque(s)' }]
+});
+const artisteCrud = createReferentielCrud(Artiste, {
+  label: 'Artiste',
+  usages: [{ model: DisqueArtiste, field: 'artiste_id', label: 'disque(s)' }]
+});
+const labelCrud = createReferentielCrud(LabelDisque, {
+  label: 'Label',
+  usages: [{ model: Disque, field: 'label_id', label: 'disque(s)' }]
+});
 
 module.exports = {
   getAllDisques,
@@ -817,32 +531,32 @@ module.exports = {
   getStats,
   // Genres
   getGenres,
-  createGenre,
-  updateGenre,
-  deleteGenre,
-  toggleGenre,
+  createGenre: genreCrud.create,
+  updateGenre: genreCrud.update,
+  deleteGenre: genreCrud.remove,
+  toggleGenre: genreCrud.toggle,
   // Formats
   getFormats,
-  createFormat,
-  updateFormat,
-  deleteFormat,
-  toggleFormat,
+  createFormat: formatCrud.create,
+  updateFormat: formatCrud.update,
+  deleteFormat: formatCrud.remove,
+  toggleFormat: formatCrud.toggle,
   // Emplacements
   getEmplacements,
-  createEmplacement,
-  updateEmplacement,
-  deleteEmplacement,
-  toggleEmplacement,
+  createEmplacement: emplacementCrud.create,
+  updateEmplacement: emplacementCrud.update,
+  deleteEmplacement: emplacementCrud.remove,
+  toggleEmplacement: emplacementCrud.toggle,
   // Artistes
   getArtistes,
-  createArtiste,
-  updateArtiste,
-  deleteArtiste,
-  toggleArtiste,
+  createArtiste: artisteCrud.create,
+  updateArtiste: artisteCrud.update,
+  deleteArtiste: artisteCrud.remove,
+  toggleArtiste: artisteCrud.toggle,
   // Labels
   getLabels,
-  createLabel,
-  updateLabel,
-  deleteLabel,
-  toggleLabel
+  createLabel: labelCrud.create,
+  updateLabel: labelCrud.update,
+  deleteLabel: labelCrud.remove,
+  toggleLabel: labelCrud.toggle
 };

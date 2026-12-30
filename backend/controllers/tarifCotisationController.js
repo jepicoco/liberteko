@@ -1,5 +1,7 @@
 const { TarifCotisation, Cotisation, Structure } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer tous les tarifs de cotisation
@@ -8,7 +10,7 @@ exports.getAllTarifs = async (req, res) => {
   try {
     const { actif, valide, structure_id, type } = req.query;
 
-    let where = {};
+    const where = {};
 
     // Filtrer par type (cotisation ou prestation)
     if (type) {
@@ -80,10 +82,10 @@ exports.getAllTarifs = async (req, res) => {
 
     res.json(tarifsFormatted);
   } catch (error) {
-    console.error('Erreur lors de la récupération des tarifs:', error);
+    logger.error('Erreur lors de la récupération des tarifs:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des tarifs',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -128,10 +130,10 @@ exports.getTarifById = async (req, res) => {
 
     res.json(tarifFormatted);
   } catch (error) {
-    console.error('Erreur lors de la récupération du tarif:', error);
+    logger.error('Erreur lors de la récupération du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération du tarif',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -209,10 +211,10 @@ exports.createTarif = async (req, res) => {
 
     res.status(201).json(tarifWithStructure);
   } catch (error) {
-    console.error('Erreur lors de la création du tarif:', error);
+    logger.error('Erreur lors de la création du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la création du tarif',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -263,10 +265,10 @@ exports.updateTarif = async (req, res) => {
 
     res.json(tarifWithStructure);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour du tarif:', error);
+    logger.error('Erreur lors de la mise à jour du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour du tarif',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -302,10 +304,10 @@ exports.deleteTarif = async (req, res) => {
       message: 'Tarif supprimé avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression du tarif:', error);
+    logger.error('Erreur lors de la suppression du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression du tarif',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -429,10 +431,10 @@ exports.calculerMontant = async (req, res) => {
       adhesion_association: estAdherentAssociation
     });
   } catch (error) {
-    console.error('Erreur lors du calcul du montant:', error);
+    logger.error('Erreur lors du calcul du montant:', error);
     res.status(500).json({
       error: 'Erreur lors du calcul du montant',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -460,10 +462,10 @@ exports.toggleActif = async (req, res) => {
       tarif
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut:', error);
+    logger.error('Erreur lors du changement de statut:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

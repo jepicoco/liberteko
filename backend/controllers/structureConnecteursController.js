@@ -14,6 +14,8 @@ const {
 } = require('../models');
 
 const connecteurResolverService = require('../services/connecteurResolverService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Recupere la configuration complete des connecteurs pour une structure
@@ -42,8 +44,8 @@ exports.getConfig = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur getConfig connecteurs:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getConfig connecteurs:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -71,8 +73,8 @@ exports.updateDefaults = async (req, res) => {
       configuration_sms_id: structure.configuration_sms_id
     });
   } catch (error) {
-    console.error('Erreur updateDefaults connecteurs:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur updateDefaults connecteurs:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -119,8 +121,8 @@ exports.upsertCategoryOverride = async (req, res) => {
       override
     });
   } catch (error) {
-    console.error('Erreur upsertCategoryOverride:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur upsertCategoryOverride:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -141,8 +143,8 @@ exports.deleteCategoryOverride = async (req, res) => {
 
     res.json({ message: 'Override categorie supprime' });
   } catch (error) {
-    console.error('Erreur deleteCategoryOverride:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur deleteCategoryOverride:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -187,8 +189,8 @@ exports.upsertEventOverride = async (req, res) => {
       override
     });
   } catch (error) {
-    console.error('Erreur upsertEventOverride:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur upsertEventOverride:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -209,8 +211,8 @@ exports.deleteEventOverride = async (req, res) => {
 
     res.json({ message: 'Override evenement supprime' });
   } catch (error) {
-    console.error('Erreur deleteEventOverride:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur deleteEventOverride:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -294,8 +296,8 @@ exports.batchUpdate = async (req, res) => {
     });
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur batchUpdate connecteurs:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur batchUpdate connecteurs:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -321,7 +323,7 @@ exports.testResolve = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur testResolve:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur testResolve:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };

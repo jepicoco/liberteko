@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 // Cle de chiffrement pour les cles API
 const ENCRYPTION_KEY = Buffer.from(
@@ -31,7 +32,7 @@ function decryptValue(encryptedValue) {
     decrypted += decipher.final('utf8');
     return decrypted;
   } catch (error) {
-    console.error('Erreur dechiffrement pairing token:', error.message);
+    logger.error('Erreur dechiffrement pairing token:', error.message);
     return null;
   }
 }

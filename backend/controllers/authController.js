@@ -1,5 +1,7 @@
 const { Utilisateur } = require('../models');
 const auditLogger = require('../utils/auditLogger');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Login user
@@ -114,10 +116,10 @@ const login = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Login error:', error);
+    logger.error('Login error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -196,7 +198,7 @@ const register = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Registration error:', error);
+    logger.error('Registration error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -214,7 +216,7 @@ const register = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -250,10 +252,10 @@ const getProfile = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get profile error:', error);
+    logger.error('Get profile error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -295,7 +297,7 @@ const updateProfile = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Update profile error:', error);
+    logger.error('Update profile error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -306,7 +308,7 @@ const updateProfile = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

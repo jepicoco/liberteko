@@ -4,6 +4,8 @@
 
 const { ConfigurationSMS } = require('../models');
 const { encryptToken } = require('../utils/smsService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer toutes les configurations SMS
@@ -28,10 +30,10 @@ exports.getAllConfigurations = async (req, res) => {
 
     res.json(configurations);
   } catch (error) {
-    console.error('Erreur lors de la récupération des configurations SMS:', error);
+    logger.error('Erreur lors de la récupération des configurations SMS:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des configurations SMS',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -55,10 +57,10 @@ exports.getConfigurationById = async (req, res) => {
 
     res.json(configuration);
   } catch (error) {
-    console.error('Erreur lors de la récupération de la configuration:', error);
+    logger.error('Erreur lors de la récupération de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -131,10 +133,10 @@ exports.createConfiguration = async (req, res) => {
 
     res.status(201).json(result);
   } catch (error) {
-    console.error('Erreur lors de la création de la configuration:', error);
+    logger.error('Erreur lors de la création de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la création de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -205,10 +207,10 @@ exports.updateConfiguration = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour de la configuration:', error);
+    logger.error('Erreur lors de la mise à jour de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -251,10 +253,10 @@ exports.deleteConfiguration = async (req, res) => {
       message: 'Configuration SMS supprimée avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression de la configuration:', error);
+    logger.error('Erreur lors de la suppression de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -284,10 +286,10 @@ exports.reorderConfigurations = async (req, res) => {
       message: 'Ordre des configurations mis à jour avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la réorganisation des configurations:', error);
+    logger.error('Erreur lors de la réorganisation des configurations:', error);
     res.status(500).json({
       error: 'Erreur lors de la réorganisation des configurations',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -318,10 +320,10 @@ exports.toggleActif = async (req, res) => {
       configuration: result
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut de la configuration:', error);
+    logger.error('Erreur lors du changement de statut de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -352,10 +354,10 @@ exports.setAsDefault = async (req, res) => {
       configuration: result
     });
   } catch (error) {
-    console.error('Erreur lors de la définition de la configuration par défaut:', error);
+    logger.error('Erreur lors de la définition de la configuration par défaut:', error);
     res.status(500).json({
       error: 'Erreur lors de la définition de la configuration par défaut',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -379,11 +381,11 @@ exports.testerConnexion = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors du test de connexion:', error);
+    logger.error('Erreur lors du test de connexion:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors du test de connexion',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -414,11 +416,11 @@ exports.envoyerSMSTest = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors de l\'envoi du SMS de test:', error);
+    logger.error('Erreur lors de l\'envoi du SMS de test:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur lors de l\'envoi du SMS de test',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -448,10 +450,10 @@ exports.getCredits = async (req, res) => {
       provider: configuration.provider
     });
   } catch (error) {
-    console.error('Erreur lors de la récupération des crédits:', error);
+    logger.error('Erreur lors de la récupération des crédits:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des crédits',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };

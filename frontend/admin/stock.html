@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr" class="auth-pending">
+<head>
+  <meta charset="UTF-8">
+  <!-- Anti-flash: masquer le contenu jusqu'à vérification auth -->
+  <style>.auth-pending body { visibility: hidden; }</style>
+  <script>
+    if (!localStorage.getItem('authToken')) {
+      window.location.replace('/admin/login.html');
+    } else {
+      document.documentElement.classList.remove('auth-pending');
+    }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestion de stock - Liberteko Admin</title>
+  <link rel="icon" href="/public/logo_ludo_transparent_100x100.png" type="image/x-icon" />
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+  <style>
+    .kpi-card { border-left: 4px solid var(--bs-primary); }
+    .kpi-card .kpi-value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+    .kpi-card .kpi-label { font-size: 0.8rem; color: #6c757d; text-transform: uppercase; letter-spacing: .03em; }
+    .kpi-card.kpi-success { border-left-color: var(--bs-success); }
+    .kpi-card.kpi-warning { border-left-color: var(--bs-warning); }
+    .kpi-card.kpi-danger { border-left-color: var(--bs-danger); }
+    .kpi-card.kpi-info { border-left-color: var(--bs-info); }
+    .kpi-card.kpi-secondary { border-left-color: var(--bs-secondary); }
+    .type-pill .badge { font-size: 0.7rem; }
+    .table-stock td { vertical-align: middle; }
+    .table-stock .thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; background: #f1f3f5; }
+    .table-stock .thumb-placeholder { width: 36px; height: 36px; border-radius: 4px; background: #f1f3f5; display: inline-flex; align-items: center; justify-content: center; color: #adb5bd; }
+    .mvt-arrow { color: #adb5bd; }
+    .timeline { position: relative; padding-left: 1.5rem; }
+    .timeline::before { content: ''; position: absolute; left: .45rem; top: 0; bottom: 0; width: 2px; background: #e9ecef; }
+    .timeline-item { position: relative; margin-bottom: 1rem; }
+    .timeline-item::before { content: ''; position: absolute; left: -1.25rem; top: .35rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--bs-primary); border: 2px solid #fff; box-shadow: 0 0 0 2px #e9ecef; }
+    #selectionBar { z-index: 1050; }
+    .cursor-pointer { cursor: pointer; }
+    .search-result-item:hover { background: #f8f9fa; }
+  </style>
+</head>
+<body>
+  <nav id="admin-navbar"></nav>
+
+  <div class="container-fluid mt-4">
+    <div class="row">
+      <div id="admin-sidebar" class="col-md-2 bg-light"></div>
+
+      <div class="col-md-10">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <div>
+            <h1 class="h3 mb-0"><i class="bi bi-boxes me-2"></i>Gestion de stock</h1>
+            <small class="text-muted">Exemplaires, mouvements, alertes et entrées en stock, tous modules confondus</small>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <form class="d-flex" onsubmit="event.preventDefault(); quickBarcodeLookup();">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                <input type="text" class="form-control" id="quickBarcode" placeholder="Scanner un code-barre…" autocomplete="off" style="min-width: 200px;">
+                <button class="btn btn-outline-secondary" type="submit">OK</button>
+              </div>
+            </form>
+            <button class="btn btn-primary btn-sm" onclick="openEntreeModal()">
+              <i class="bi bi-box-arrow-in-down"></i> Entrée en stock
+            </button>
+            <a href="inventaire.html" class="btn btn-outline-primary btn-sm"><i class="bi bi-upc-scan"></i> Inventaire</a>
+            <a href="desherbage.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-trash3"></i> Désherbage</a>
+            <button class="btn btn-outline-secondary btn-sm" onclick="refreshAll()" title="Actualiser"><i class="bi bi-arrow-clockwise"></i></button>
+          </div>
+        </div>
+
+        <!-- KPI -->
+        <div class="row g-3 mb-3" id="kpiRow">
+          <div class="col-12 text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span> Chargement des statistiques…</div>
+        </div>
+
+        <!-- Onglets -->
+        <ul class="nav nav-tabs mb-3" id="stockTabs" role="tablist">
+          <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabExemplaires" type="button" role="tab"><i class="bi bi-list-ul"></i> Exemplaires</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMouvements" type="button" role="tab"><i class="bi bi-arrow-left-right"></i> Mouvements</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAlertes" type="button" role="tab"><i class="bi bi-exclamation-triangle"></i> Alertes <span class="badge bg-danger ms-1 d-none" id="alertesBadge">0</span></button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabNotices" type="button" role="tab"><i class="bi bi-journal-x"></i> Notices sans exemplaire</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabModules" type="button" role="tab"><i class="bi bi-pie-chart"></i> Par module</button></li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- Exemplaires -->
+          <div class="tab-pane fade show active" id="tabExemplaires" role="tabpanel">
+            <div class="card mb-3">
+              <div class="card-body py-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  <ul class="nav nav-pills type-pill" id="typePills"></ul>
+                </div>
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-3">
+                    <label class="form-label form-label-sm mb-0 small text-muted">Recherche</label>
+                    <input type="text" class="form-control form-control-sm" id="filterSearch" placeholder="Titre ou code-barre exact">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Statut</label>
+                    <select class="form-select form-select-sm" id="filterStatut">
+                      <option value="">Tous</option>
+                      <option value="__en_stock">En stock (dispo, emprunté, réservé, maintenance)</option>
+                      <option value="__hors_stock">Hors stock (perdu, archivé, sorti)</option>
+                      <option disabled>──────────</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">État</label>
+                    <select class="form-select form-select-sm" id="filterEtat"><option value="">Tous</option></select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Emplacement</label>
+                    <select class="form-select form-select-sm" id="filterEmplacement"><option value="">Tous</option></select>
+                  </div>
+                  <div class="col-md-3 d-flex gap-3 align-items-center pb-1">
+                    <div class="form-check form-check-sm">
+                      <input class="form-check-input" type="checkbox" id="filterSansCB">
+                      <label class="form-check-label small" for="filterSansCB">Sans code-barre</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="filterSansEmpl">
+                      <label class="form-check-label small" for="filterSansEmpl">Sans emplacement</label>
+                    </div>
+                    <button class="btn btn-sm btn-link text-decoration-none" onclick="resetFilters()">Réinitialiser</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="table-responsive">
+                <table class="table table-hover table-sm table-stock mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th style="width: 32px;"><input type="checkbox" class="form-check-input" id="selectAll" onchange="toggleSelectAll(this.checked)"></th>
+                      <th style="width: 44px;"></th>
+                      <th class="cursor-pointer" onclick="setSort('titre')">Notice <i class="bi bi-arrow-down-up small text-muted"></i></th>
+                      <th class="cursor-pointer" onclick="setSort('code_barre')">Code-barre <i class="bi bi-arrow-down-up small text-muted"></i></th>
+                      <th class="cursor-pointer" onclick="setSort('statut')">Statut <i class="bi bi-arrow-down-up small text-muted"></i></th>
+                      <th class="cursor-pointer" onclick="setSort('etat')">État <i class="bi bi-arrow-down-up small text-muted"></i></th>
+                      <th>Emplacement</th>
+                      <th class="text-end">Valeur</th>
+                      <th class="cursor-pointer" onclick="setSort('date_acquisition')">Acquis le <i class="bi bi-arrow-down-up small text-muted"></i></th>
+                      <th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exemplairesBody">
+                    <tr><td colspan="10" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span> Chargement…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <small class="text-muted" id="exemplairesCount"></small>
+                <nav><ul class="pagination pagination-sm mb-0" id="exemplairesPagination"></ul></nav>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mouvements -->
+          <div class="tab-pane fade" id="tabMouvements" role="tabpanel">
+            <div class="card mb-3">
+              <div class="card-body py-2">
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Module</label>
+                    <select class="form-select form-select-sm" id="mvtType"><option value="">Tous</option></select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Type de mouvement</label>
+                    <select class="form-select form-select-sm" id="mvtTypeMouvement"><option value="">Tous</option></select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Source</label>
+                    <select class="form-select form-select-sm" id="mvtSource">
+                      <option value="">Toutes</option>
+                      <option value="manuel">Manuel</option>
+                      <option value="exemplaire">Fiche exemplaire</option>
+                      <option value="desherbage">Désherbage</option>
+                      <option value="inventaire">Inventaire</option>
+                      <option value="import">Import</option>
+                      <option value="emprunt">Emprunt</option>
+                      <option value="systeme">Système</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Du</label>
+                    <input type="date" class="form-control form-control-sm" id="mvtDateDebut">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Au</label>
+                    <input type="date" class="form-control form-control-sm" id="mvtDateFin">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label mb-0 small text-muted">Code-barre</label>
+                    <input type="text" class="form-control form-control-sm" id="mvtCodeBarre" placeholder="Exact">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Date</th><th>Module</th><th>Notice</th><th>Code-barre</th><th>Mouvement</th><th>Changement</th><th>Motif</th><th>Source</th><th>Par</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mouvementsBody"><tr><td colspan="9" class="text-center text-muted py-4">Sélectionnez l'onglet pour charger le journal</td></tr></tbody>
+                </table>
+              </div>
+              <div class="card-footer d-flex justify-content-between align-items-center">
+                <small class="text-muted" id="mouvementsCount"></small>
+                <nav><ul class="pagination pagination-sm mb-0" id="mouvementsPagination"></ul></nav>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alertes -->
+          <div class="tab-pane fade" id="tabAlertes" role="tabpanel">
+            <div id="alertesContainer"><div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span></div></div>
+          </div>
+
+          <!-- Notices sans exemplaire -->
+          <div class="tab-pane fade" id="tabNotices" role="tabpanel">
+            <div class="alert alert-info py-2 small">
+              <i class="bi bi-info-circle"></i> Ces notices existent au catalogue mais n'ont aucun exemplaire physique : elles ne peuvent pas être empruntées. Créez leurs exemplaires via « Entrée en stock ».
+            </div>
+            <div class="card mb-3">
+              <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+                <ul class="nav nav-pills type-pill" id="noticesTypePills"></ul>
+                <input type="text" class="form-control form-control-sm ms-auto" id="noticesSearch" placeholder="Rechercher un titre…" style="max-width: 260px;">
+              </div>
+            </div>
+            <div class="card">
+              <div class="table-responsive">
+                <table class="table table-hover table-sm table-stock mb-0">
+                  <thead class="table-light"><tr><th style="width:44px;"></th><th>Titre</th><th>Prix indicatif</th><th>Créée le</th><th class="text-end">Actions</th></tr></thead>
+                  <tbody id="noticesBody"><tr><td colspan="5" class="text-center text-muted py-4">Sélectionnez l'onglet pour charger</td></tr></tbody>
+                </table>
+              </div>
+              <div class="card-footer d-flex justify-content-between align-items-center">
+                <small class="text-muted" id="noticesCount"></small>
+                <nav><ul class="pagination pagination-sm mb-0" id="noticesPagination"></ul></nav>
+              </div>
+            </div>
+          </div>
+
+          <!-- Par module -->
+          <div class="tab-pane fade" id="tabModules" role="tabpanel">
+            <div class="row g-3" id="modulesStatsContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barre de sélection -->
+  <div id="selectionBar" class="position-fixed bottom-0 start-50 translate-middle-x mb-4 bg-dark text-white rounded-pill px-4 py-2 shadow-lg" style="display: none;">
+    <div class="d-flex align-items-center gap-3">
+      <span><i class="bi bi-check-square"></i> <span id="selectionCount">0</span> sélectionné(s)</span>
+      <div class="vr bg-light"></div>
+      <button class="btn btn-sm btn-outline-light" onclick="openBulkModal('statut')"><i class="bi bi-tag"></i> Statut</button>
+      <button class="btn btn-sm btn-outline-light" onclick="openBulkModal('etat')"><i class="bi bi-stars"></i> État</button>
+      <button class="btn btn-sm btn-outline-light" onclick="openBulkModal('emplacement')"><i class="bi bi-geo-alt"></i> Déplacer</button>
+      <button class="btn btn-sm btn-outline-danger" onclick="clearSelection()"><i class="bi bi-x"></i></button>
+    </div>
+  </div>
+
+  <!-- Modal modification en masse -->
+  <div class="modal fade" id="bulkModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="bulkModalTitle">Modifier</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-3"><span id="bulkCount">0</span> exemplaire(s) concerné(s). Les exemplaires empruntés ne changent pas de statut (sauf vers « perdu »).</p>
+          <div class="mb-3" id="bulkFieldStatut" style="display:none;">
+            <label class="form-label">Nouveau statut</label>
+            <select class="form-select" id="bulkStatut"></select>
+          </div>
+          <div class="mb-3" id="bulkFieldEtat" style="display:none;">
+            <label class="form-label">Nouvel état</label>
+            <select class="form-select" id="bulkEtat"></select>
+          </div>
+          <div class="mb-3" id="bulkFieldEmplacement" style="display:none;">
+            <label class="form-label">Nouvel emplacement</label>
+            <select class="form-select" id="bulkEmplacement"><option value="">— Aucun —</option></select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Motif <span class="text-muted small">(tracé dans le journal)</span></label>
+            <input type="text" class="form-control" id="bulkMotif" placeholder="Ex : réparation boîte, réorganisation rayon…">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="confirmBulk()"><i class="bi bi-check"></i> Appliquer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal édition d'un exemplaire -->
+  <div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-pencil"></i> Exemplaire <span id="editTitre" class="text-muted fw-normal"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editType"><input type="hidden" id="editId">
+          <div class="row g-2">
+            <div class="col-6"><label class="form-label">Code-barre</label><input type="text" class="form-control" id="editCodeBarre"></div>
+            <div class="col-6"><label class="form-label">Statut</label><select class="form-select" id="editStatut"></select></div>
+            <div class="col-6"><label class="form-label">État</label><select class="form-select" id="editEtat"></select></div>
+            <div class="col-6"><label class="form-label">Emplacement</label><select class="form-select" id="editEmplacement"><option value="">— Aucun —</option></select></div>
+            <div class="col-6"><label class="form-label">Prix d'achat (€)</label><input type="number" step="0.01" min="0" class="form-control" id="editPrix"></div>
+            <div class="col-6"><label class="form-label">Date d'acquisition</label><input type="date" class="form-control" id="editDate"></div>
+            <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" id="editNotes" rows="2"></textarea></div>
+            <div class="col-12"><label class="form-label">Motif de la modification</label><input type="text" class="form-control" id="editMotif" placeholder="Optionnel, tracé dans le journal"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="saveExemplaire()"><i class="bi bi-check"></i> Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal historique -->
+  <div class="modal fade" id="historiqueModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-clock-history"></i> Historique <span id="historiqueTitre" class="text-muted fw-normal"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="historiqueBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal entrée en stock -->
+  <div class="modal fade" id="entreeModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-box-arrow-in-down"></i> Entrée en stock</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">Module</label>
+              <select class="form-select" id="entreeType" onchange="onEntreeTypeChange()"></select>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label">Notice <span class="text-danger">*</span></label>
+              <div class="position-relative">
+                <input type="text" class="form-control" id="entreeSearch" placeholder="Rechercher un titre, un EAN, un ISBN…" autocomplete="off">
+                <div class="list-group position-absolute w-100 shadow" id="entreeResults" style="z-index: 1060; max-height: 260px; overflow-y: auto; display: none;"></div>
+              </div>
+              <div class="form-text" id="entreeSelected">Aucune notice sélectionnée</div>
+              <input type="hidden" id="entreeArticleId">
+            </div>
+            <div class="col-md-3"><label class="form-label">Quantité</label><input type="number" class="form-control" id="entreeQuantite" min="1" max="100" value="1"></div>
+            <div class="col-md-3"><label class="form-label">État</label><select class="form-select" id="entreeEtat"></select></div>
+            <div class="col-md-3"><label class="form-label">Prix d'achat unitaire</label><input type="number" step="0.01" min="0" class="form-control" id="entreePrix"></div>
+            <div class="col-md-3"><label class="form-label">Date d'acquisition</label><input type="date" class="form-control" id="entreeDate"></div>
+            <div class="col-md-6"><label class="form-label">Emplacement</label><select class="form-select" id="entreeEmplacement"><option value="">— Aucun —</option></select></div>
+            <div class="col-md-6"><label class="form-label">Provenance</label><select class="form-select" id="entreeProvenance"><option value="">— Non précisée —</option></select></div>
+            <div class="col-12">
+              <label class="form-label">Codes-barres <span class="text-muted small">(un par ligne, dans l'ordre des exemplaires ; optionnel)</span></label>
+              <textarea class="form-control font-monospace" id="entreeCodes" rows="3" placeholder="Scannez les étiquettes les unes après les autres"></textarea>
+            </div>
+            <div class="col-12"><label class="form-label">Motif / commentaire</label><input type="text" class="form-control" id="entreeMotif" placeholder="Ex : achat Festival 2026, don Mme X…"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="confirmEntree()"><i class="bi bi-check"></i> Créer les exemplaires</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal code-barre -->
+  <div class="modal fade" id="barcodeModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-upc-scan"></i> Exemplaire <span id="barcodeTitre" class="text-muted fw-normal"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="barcodeBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api-admin.js"></script>
+  <script src="js/auth-admin.js"></script>
+  <script src="js/admin-navigation.js"></script>
+  <script src="js/admin-template.js"></script>
+  <script src="js/stock-common.js"></script>
+  <script src="js/stock.js"></script>
+</body>
+</html>

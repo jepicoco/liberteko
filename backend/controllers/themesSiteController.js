@@ -3,6 +3,7 @@ const fs = require('fs');
 const { ParametresFront } = require('../models');
 const themeService = require('../services/themeService');
 const { invalidateThemeCache } = require('../middleware/themeResolver');
+const logger = require('../utils/logger');
 
 /**
  * Controller pour la gestion des themes du site public
@@ -41,7 +42,7 @@ class ThemesSiteController {
         activeTheme: activeThemeCode
       });
     } catch (error) {
-      console.error('Erreur lors de la recuperation des themes:', error);
+      logger.error('Erreur lors de la recuperation des themes:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation des themes',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -73,7 +74,7 @@ class ThemesSiteController {
         isActive: theme.code === activeThemeCode
       });
     } catch (error) {
-      console.error('Erreur lors de la recuperation du theme:', error);
+      logger.error('Erreur lors de la recuperation du theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation du theme',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -101,7 +102,7 @@ class ThemesSiteController {
       res.setHeader('Content-Type', 'text/css; charset=utf-8');
       res.send(css);
     } catch (error) {
-      console.error('Erreur lors de la generation du CSS:', error);
+      logger.error('Erreur lors de la generation du CSS:', error);
       res.status(500).json({
         error: 'Erreur lors de la generation du CSS',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -147,7 +148,7 @@ class ThemesSiteController {
         path: themePath
       });
     } catch (error) {
-      console.error('Erreur lors de la creation du theme:', error);
+      logger.error('Erreur lors de la creation du theme:', error);
 
       if (error.message.includes('existe deja')) {
         return res.status(400).json({
@@ -186,7 +187,7 @@ class ThemesSiteController {
         manifest: updated
       });
     } catch (error) {
-      console.error('Erreur lors de la mise a jour du theme:', error);
+      logger.error('Erreur lors de la mise a jour du theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la mise a jour du theme',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -216,7 +217,7 @@ class ThemesSiteController {
         message: 'Theme supprime'
       });
     } catch (error) {
-      console.error('Erreur lors de la suppression du theme:', error);
+      logger.error('Erreur lors de la suppression du theme:', error);
 
       if (error.message.includes('default')) {
         return res.status(403).json({
@@ -260,7 +261,7 @@ class ThemesSiteController {
         theme: newTheme
       });
     } catch (error) {
-      console.error('Erreur lors de la duplication du theme:', error);
+      logger.error('Erreur lors de la duplication du theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la duplication du theme',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -308,7 +309,7 @@ class ThemesSiteController {
         }
       });
     } catch (error) {
-      console.error('Erreur lors de l\'activation du theme:', error);
+      logger.error('Erreur lors de l\'activation du theme:', error);
       res.status(500).json({
         error: 'Erreur lors de l\'activation du theme',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -337,7 +338,7 @@ class ThemesSiteController {
       res.setHeader('Content-Disposition', `attachment; filename="theme_${code}.json"`);
       res.send(JSON.stringify(manifest, null, 2));
     } catch (error) {
-      console.error('Erreur lors de l\'export du theme:', error);
+      logger.error('Erreur lors de l\'export du theme:', error);
       res.status(500).json({
         error: 'Erreur lors de l\'export du theme',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -359,7 +360,7 @@ class ThemesSiteController {
         count: themes.length
       });
     } catch (error) {
-      console.error('Erreur lors du rafraichissement:', error);
+      logger.error('Erreur lors du rafraichissement:', error);
       res.status(500).json({
         error: 'Erreur lors du rafraichissement',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -418,7 +419,7 @@ class ThemesSiteController {
         allow_selection: parametres?.allow_theme_selection || false
       });
     } catch (error) {
-      console.error('Erreur lors de la recuperation du theme public:', error);
+      logger.error('Erreur lors de la recuperation du theme public:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation du theme',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -455,7 +456,7 @@ class ThemesSiteController {
         allow_selection: true
       });
     } catch (error) {
-      console.error('Erreur lors de la recuperation des themes publics:', error);
+      logger.error('Erreur lors de la recuperation des themes publics:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation des themes',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -482,7 +483,7 @@ class ThemesSiteController {
       res.setHeader('Cache-Control', 'public, max-age=3600');
       res.send(css);
     } catch (error) {
-      console.error('Erreur lors de la generation du CSS public:', error);
+      logger.error('Erreur lors de la generation du CSS public:', error);
       res.status(500).send('/* Error generating CSS */');
     }
   }
@@ -510,7 +511,7 @@ class ThemesSiteController {
         path: theme.path
       });
     } catch (error) {
-      console.error('Erreur liste fichiers theme:', error);
+      logger.error('Erreur liste fichiers theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la liste des fichiers',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -563,7 +564,7 @@ class ThemesSiteController {
         content
       });
     } catch (error) {
-      console.error('Erreur lecture fichier theme:', error);
+      logger.error('Erreur lecture fichier theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la lecture du fichier',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -623,7 +624,7 @@ class ThemesSiteController {
         path: filePath.replace(theme.path, '')
       });
     } catch (error) {
-      console.error('Erreur sauvegarde fichier theme:', error);
+      logger.error('Erreur sauvegarde fichier theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la sauvegarde du fichier',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -676,7 +677,7 @@ class ThemesSiteController {
         filename: cleanFilename
       });
     } catch (error) {
-      console.error('Erreur suppression fichier theme:', error);
+      logger.error('Erreur suppression fichier theme:', error);
       res.status(500).json({
         error: 'Erreur lors de la suppression du fichier',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined

@@ -5,6 +5,7 @@
 
 const communeService = require('../services/communeService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * GET /api/communes
@@ -22,7 +23,7 @@ exports.search = async (req, res) => {
     res.json(communes);
   } catch (error) {
     logger.error('Erreur search communes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -39,7 +40,7 @@ exports.getById = async (req, res) => {
     res.json(commune);
   } catch (error) {
     logger.error('Erreur getById commune:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -53,7 +54,7 @@ exports.getStats = async (req, res) => {
     res.json(stats);
   } catch (error) {
     logger.error('Erreur getStats communes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -72,7 +73,7 @@ exports.getAll = async (req, res) => {
     res.json({ communes });
   } catch (error) {
     logger.error('Erreur getAll communes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -86,7 +87,7 @@ exports.getByDepartement = async (req, res) => {
     res.json(communes);
   } catch (error) {
     logger.error('Erreur getByDepartement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -108,7 +109,7 @@ exports.importFromDataGouv = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur importFromDataGouv:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -133,7 +134,7 @@ exports.importFromCSV = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur importFromCSV:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -147,6 +148,6 @@ exports.deleteAll = async (req, res) => {
     res.json({ message: `${count} communes supprimees` });
   } catch (error) {
     logger.error('Erreur deleteAll communes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };

@@ -7,6 +7,7 @@ const pdfService = require('../services/pdfService');
 const logger = require('../utils/logger');
 const path = require('path');
 const fs = require('fs');
+const { safeErrorMessage } = require('../utils/httpError');
 
 const caisseController = {
   // ============================================
@@ -23,7 +24,7 @@ const caisseController = {
       res.json(caisses);
     } catch (error) {
       logger.error('Erreur getCaisses:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -48,7 +49,7 @@ const caisseController = {
       });
     } catch (error) {
       logger.error('Erreur getCaisseById:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -65,7 +66,7 @@ const caisseController = {
       if (error.name === 'SequelizeUniqueConstraintError') {
         return res.status(400).json({ error: 'Ce code de caisse existe déjà' });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -83,7 +84,7 @@ const caisseController = {
       if (error.message === 'Caisse non trouvée') {
         return res.status(404).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -105,7 +106,7 @@ const caisseController = {
       res.json({ message: 'Caisse désactivée', caisse });
     } catch (error) {
       logger.error('Erreur deleteCaisse:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -129,7 +130,7 @@ const caisseController = {
       if (error.message.includes('déjà ouverte') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -154,7 +155,7 @@ const caisseController = {
       });
     } catch (error) {
       logger.error('Erreur getSessionOuverte:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -179,7 +180,7 @@ const caisseController = {
       if (error.message.includes('déjà clôturée') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -216,7 +217,7 @@ const caisseController = {
       res.json(sessions);
     } catch (error) {
       logger.error('Erreur getHistoriqueSessions:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -251,7 +252,7 @@ const caisseController = {
       });
     } catch (error) {
       logger.error('Erreur getSessionById:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -279,7 +280,7 @@ const caisseController = {
       if (error.message.includes('fermée') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -300,7 +301,7 @@ const caisseController = {
       res.json(mouvements);
     } catch (error) {
       logger.error('Erreur getMouvementsSession:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -341,7 +342,7 @@ const caisseController = {
       res.json(stats);
     } catch (error) {
       logger.error('Erreur getStatistiques:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -385,7 +386,7 @@ const caisseController = {
       });
     } catch (error) {
       logger.error('Erreur getReferences:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -409,7 +410,7 @@ const caisseController = {
       res.json(mouvements);
     } catch (error) {
       logger.error('Erreur getMouvementsDisponiblesPourRemise:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -457,7 +458,7 @@ const caisseController = {
       res.json(remises);
     } catch (error) {
       logger.error('Erreur getRemises:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -476,7 +477,7 @@ const caisseController = {
       res.json(remise);
     } catch (error) {
       logger.error('Erreur getRemiseById:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -598,7 +599,7 @@ const caisseController = {
 
     } catch (error) {
       logger.error('Erreur genererRapportSession:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   }
 };

@@ -4,6 +4,7 @@
  */
 
 const accesControleService = require('../services/accesControleService');
+const logger = require('../utils/logger');
 
 /**
  * Middleware de filtrage PII
@@ -26,7 +27,7 @@ const filterPIIResponse = () => {
 
       try {
         // Cloner les donnees pour ne pas modifier l'original
-        let filteredData = JSON.parse(JSON.stringify(data));
+        const filteredData = JSON.parse(JSON.stringify(data));
 
         // Filtrer un utilisateur unique
         if (filteredData.utilisateur) {
@@ -93,7 +94,7 @@ const filterPIIResponse = () => {
 
         return originalJson(filteredData);
       } catch (err) {
-        console.error('Erreur filtrage PII:', err);
+        logger.error('Erreur filtrage PII:', err);
         // En cas d'erreur, retourner les donnees sans filtrage
         // pour ne pas bloquer l'API
         return originalJson(data);

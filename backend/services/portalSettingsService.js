@@ -6,6 +6,7 @@
  */
 
 const { GroupeFrontend, ParametresFront } = require('../models');
+const logger = require('../utils/logger');
 
 // Cache des parametres globaux (refresh toutes les 5 minutes)
 let globalParamsCache = {
@@ -45,7 +46,7 @@ async function getGlobalParams() {
     };
     return globalParamsCache.data;
   } catch (error) {
-    console.error('Erreur recuperation ParametresFront:', error.message);
+    logger.error('Erreur recuperation ParametresFront:', error.message);
     return globalParamsCache.data || {};
   }
 }
@@ -174,7 +175,7 @@ async function getPortalBySlug(slug) {
       params
     };
   } catch (error) {
-    console.error('Erreur getPortalBySlug:', error.message);
+    logger.error('Erreur getPortalBySlug:', error.message);
     return null;
   }
 }

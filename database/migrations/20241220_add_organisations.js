@@ -139,13 +139,17 @@ async function down(connection) {
       await connection.query(`
         ALTER TABLE structures DROP FOREIGN KEY fk_structures_organisation
       `);
-    } catch (e) {}
+    } catch (e) {
+      // Déjà supprimé : rollback idempotent
+    }
 
     try {
       await connection.query(`
         ALTER TABLE structures DROP COLUMN organisation_id
       `);
-    } catch (e) {}
+    } catch (e) {
+      // Déjà supprimé : rollback idempotent
+    }
   }
 
   // Supprimer la table organisations

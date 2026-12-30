@@ -635,38 +635,13 @@ async function saveHorairesToServer(siteId, horaires, calendrierData) {
 
 // ==================== UTILITAIRES ====================
 
-function escapeHtml(text) {
-  if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
 function escapeJs(text) {
   if (!text) return '';
   return text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
 
-function showToast(message, type = 'info') {
-  const Toast = Swal.mixin({
-    toast: true,
-    position: 'top-end',
-    showConfirmButton: false,
-    timer: 3000,
-    timerProgressBar: true
-  });
-
-  Toast.fire({
-    icon: type === 'error' ? 'error' : type === 'success' ? 'success' : 'info',
-    title: message
-  });
-}
 
 // Export pour utilisation globale
 window.initSitesPage = initSitesPage;

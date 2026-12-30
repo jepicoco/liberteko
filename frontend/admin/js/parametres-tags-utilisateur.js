@@ -365,27 +365,7 @@ async function supprimerTag(id) {
 // Utilitaires
 // ============================================================
 
-function escapeHtml(text) {
-  if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
-function showToast(message, type = 'info') {
-  const Toast = Swal.mixin({
-    toast: true,
-    position: 'top-end',
-    showConfirmButton: false,
-    timer: 3000,
-    timerProgressBar: true
-  });
-
-  Toast.fire({
-    icon: type,
-    title: message
-  });
-}
 
 // Exporter les fonctions pour les onclick
 window.ouvrirModal = ouvrirModal;

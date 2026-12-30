@@ -4,6 +4,7 @@
  */
 
 const { CompteBancaire, Site } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Récupérer tous les comptes bancaires
@@ -31,7 +32,7 @@ exports.getAll = async (req, res) => {
 
     res.json(comptes);
   } catch (error) {
-    console.error('Erreur getAll comptes bancaires:', error);
+    logger.error('Erreur getAll comptes bancaires:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des comptes' });
   }
 };
@@ -59,7 +60,7 @@ exports.getById = async (req, res) => {
 
     res.json(compte);
   } catch (error) {
-    console.error('Erreur getById compte bancaire:', error);
+    logger.error('Erreur getById compte bancaire:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération du compte' });
   }
 };
@@ -87,7 +88,7 @@ exports.getDefault = async (req, res) => {
 
     res.json(compte);
   } catch (error) {
-    console.error('Erreur getDefault compte bancaire:', error);
+    logger.error('Erreur getDefault compte bancaire:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération du compte' });
   }
 };
@@ -118,7 +119,7 @@ exports.create = async (req, res) => {
 
     res.status(201).json(compte);
   } catch (error) {
-    console.error('Erreur create compte bancaire:', error);
+    logger.error('Erreur create compte bancaire:', error);
     res.status(500).json({ error: 'Erreur lors de la création du compte' });
   }
 };
@@ -147,7 +148,7 @@ exports.update = async (req, res) => {
     await compte.update(updates);
     res.json(compte);
   } catch (error) {
-    console.error('Erreur update compte bancaire:', error);
+    logger.error('Erreur update compte bancaire:', error);
     res.status(500).json({ error: 'Erreur lors de la mise à jour du compte' });
   }
 };
@@ -169,7 +170,7 @@ exports.setDefault = async (req, res) => {
 
     res.json({ message: 'Compte défini par défaut', compte });
   } catch (error) {
-    console.error('Erreur setDefault compte bancaire:', error);
+    logger.error('Erreur setDefault compte bancaire:', error);
     res.status(500).json({ error: 'Erreur lors de la définition par défaut' });
   }
 };
@@ -201,7 +202,7 @@ exports.delete = async (req, res) => {
     await compte.update({ actif: false, par_defaut: false });
     res.json({ message: 'Compte désactivé avec succès' });
   } catch (error) {
-    console.error('Erreur delete compte bancaire:', error);
+    logger.error('Erreur delete compte bancaire:', error);
     res.status(500).json({ error: 'Erreur lors de la suppression du compte' });
   }
 };
@@ -225,7 +226,7 @@ exports.formatIban = (req, res) => {
       iban_formate: ibanFormate
     });
   } catch (error) {
-    console.error('Erreur formatIban:', error);
+    logger.error('Erreur formatIban:', error);
     res.status(500).json({ error: 'Erreur lors du formatage' });
   }
 };

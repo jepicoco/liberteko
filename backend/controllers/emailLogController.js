@@ -1,5 +1,7 @@
 const { EmailLog, Utilisateur, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer tous les logs d'emails
@@ -99,10 +101,10 @@ exports.getAllEmailLogs = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur récupération logs emails:', error);
+    logger.error('Erreur récupération logs emails:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -136,10 +138,10 @@ exports.getEmailLogById = async (req, res) => {
 
     res.json(data);
   } catch (error) {
-    console.error('Erreur récupération log email:', error);
+    logger.error('Erreur récupération log email:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -227,10 +229,10 @@ exports.getEmailStatistics = async (req, res) => {
       parJour
     });
   } catch (error) {
-    console.error('Erreur récupération statistiques emails:', error);
+    logger.error('Erreur récupération statistiques emails:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -263,10 +265,10 @@ exports.purgeOldLogs = async (req, res) => {
       count
     });
   } catch (error) {
-    console.error('Erreur purge logs emails:', error);
+    logger.error('Erreur purge logs emails:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -300,10 +302,10 @@ exports.getTemplatesList = async (req, res) => {
 
     res.json(templates);
   } catch (error) {
-    console.error('Erreur récupération liste templates:', error);
+    logger.error('Erreur récupération liste templates:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

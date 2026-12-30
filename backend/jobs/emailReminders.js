@@ -1,6 +1,7 @@
 const { Emprunt, Utilisateur, Jeu } = require('../models');
 const { Op } = require('sequelize');
 const emailService = require('../services/emailService');
+const logger = require('../utils/logger');
 
 /**
  * Job de rappels automatiques par email
@@ -13,7 +14,7 @@ class EmailRemindersJob {
    */
   async sendRappelsAvantEcheance() {
     try {
-      console.log('[EmailReminders] Envoi des rappels J-3...');
+      logger.info('[EmailReminders] Envoi des rappels J-3...');
 
       // Date dans 3 jours
       const dateDansTroisJours = new Date();
@@ -44,7 +45,7 @@ class EmailRemindersJob {
         ]
       });
 
-      console.log(`[EmailReminders] ${emprunts.length} rappel(s) J-3 à envoyer`);
+      logger.info(`[EmailReminders] ${emprunts.length} rappel(s) J-3 à envoyer`);
 
       let successCount = 0;
       let errorCount = 0;
@@ -58,15 +59,15 @@ class EmailRemindersJob {
           );
           successCount++;
         } catch (error) {
-          console.error(`[EmailReminders] Erreur envoi rappel J-3 pour emprunt ${emprunt.id}:`, error);
+          logger.error(`[EmailReminders] Erreur envoi rappel J-3 pour emprunt ${emprunt.id}:`, error);
           errorCount++;
         }
       }
 
-      console.log(`[EmailReminders] Rappels J-3: ${successCount} envoyés, ${errorCount} erreurs`);
+      logger.info(`[EmailReminders] Rappels J-3: ${successCount} envoyés, ${errorCount} erreurs`);
       return { success: successCount, errors: errorCount };
     } catch (error) {
-      console.error('[EmailReminders] Erreur rappels J-3:', error);
+      logger.error('[EmailReminders] Erreur rappels J-3:', error);
       throw error;
     }
   }
@@ -76,7 +77,7 @@ class EmailRemindersJob {
    */
   async sendRappelsEcheance() {
     try {
-      console.log('[EmailReminders] Envoi des rappels échéance (jour J)...');
+      logger.info('[EmailReminders] Envoi des rappels échéance (jour J)...');
 
       // Date d'aujourd'hui
       const aujourdhui = new Date();
@@ -106,7 +107,7 @@ class EmailRemindersJob {
         ]
       });
 
-      console.log(`[EmailReminders] ${emprunts.length} rappel(s) échéance à envoyer`);
+      logger.info(`[EmailReminders] ${emprunts.length} rappel(s) échéance à envoyer`);
 
       let successCount = 0;
       let errorCount = 0;
@@ -120,15 +121,15 @@ class EmailRemindersJob {
           );
           successCount++;
         } catch (error) {
-          console.error(`[EmailReminders] Erreur envoi rappel échéance pour emprunt ${emprunt.id}:`, error);
+          logger.error(`[EmailReminders] Erreur envoi rappel échéance pour emprunt ${emprunt.id}:`, error);
           errorCount++;
         }
       }
 
-      console.log(`[EmailReminders] Rappels échéance: ${successCount} envoyés, ${errorCount} erreurs`);
+      logger.info(`[EmailReminders] Rappels échéance: ${successCount} envoyés, ${errorCount} erreurs`);
       return { success: successCount, errors: errorCount };
     } catch (error) {
-      console.error('[EmailReminders] Erreur rappels échéance:', error);
+      logger.error('[EmailReminders] Erreur rappels échéance:', error);
       throw error;
     }
   }
@@ -138,7 +139,7 @@ class EmailRemindersJob {
    */
   async sendRelancesRetard() {
     try {
-      console.log('[EmailReminders] Envoi des relances pour retard...');
+      logger.info('[EmailReminders] Envoi des relances pour retard...');
 
       const aujourdhui = new Date();
       aujourdhui.setHours(0, 0, 0, 0);
@@ -166,7 +167,7 @@ class EmailRemindersJob {
         ]
       });
 
-      console.log(`[EmailReminders] ${emprunts.length} emprunt(s) en retard trouvé(s)`);
+      logger.info(`[EmailReminders] ${emprunts.length} emprunt(s) en retard trouvé(s)`);
 
       let successCount = 0;
       let errorCount = 0;
@@ -192,16 +193,16 @@ class EmailRemindersJob {
 
             successCount++;
           } catch (error) {
-            console.error(`[EmailReminders] Erreur envoi relance retard pour emprunt ${emprunt.id}:`, error);
+            logger.error(`[EmailReminders] Erreur envoi relance retard pour emprunt ${emprunt.id}:`, error);
             errorCount++;
           }
         }
       }
 
-      console.log(`[EmailReminders] Relances retard: ${successCount} envoyées, ${errorCount} erreurs`);
+      logger.info(`[EmailReminders] Relances retard: ${successCount} envoyées, ${errorCount} erreurs`);
       return { success: successCount, errors: errorCount };
     } catch (error) {
-      console.error('[EmailReminders] Erreur relances retard:', error);
+      logger.error('[EmailReminders] Erreur relances retard:', error);
       throw error;
     }
   }
@@ -211,7 +212,7 @@ class EmailRemindersJob {
    */
   async sendRappelsCotisation() {
     try {
-      console.log('[EmailReminders] Envoi des rappels cotisation...');
+      logger.info('[EmailReminders] Envoi des rappels cotisation...');
 
       // Date dans 30 jours
       const dateDans30Jours = new Date();
@@ -231,7 +232,7 @@ class EmailRemindersJob {
         }
       });
 
-      console.log(`[EmailReminders] ${utilisateurs.length} rappel(s) cotisation à envoyer`);
+      logger.info(`[EmailReminders] ${utilisateurs.length} rappel(s) cotisation à envoyer`);
 
       let successCount = 0;
       let errorCount = 0;
@@ -244,15 +245,15 @@ class EmailRemindersJob {
           );
           successCount++;
         } catch (error) {
-          console.error(`[EmailReminders] Erreur envoi rappel cotisation pour utilisateur ${utilisateur.id}:`, error);
+          logger.error(`[EmailReminders] Erreur envoi rappel cotisation pour utilisateur ${utilisateur.id}:`, error);
           errorCount++;
         }
       }
 
-      console.log(`[EmailReminders] Rappels cotisation: ${successCount} envoyés, ${errorCount} erreurs`);
+      logger.info(`[EmailReminders] Rappels cotisation: ${successCount} envoyés, ${errorCount} erreurs`);
       return { success: successCount, errors: errorCount };
     } catch (error) {
-      console.error('[EmailReminders] Erreur rappels cotisation:', error);
+      logger.error('[EmailReminders] Erreur rappels cotisation:', error);
       throw error;
     }
   }
@@ -261,9 +262,9 @@ class EmailRemindersJob {
    * Exécute tous les rappels
    */
   async runAll() {
-    console.log('='.repeat(60));
-    console.log('[EmailReminders] Démarrage du job de rappels emails');
-    console.log('='.repeat(60));
+    logger.info('='.repeat(60));
+    logger.info('[EmailReminders] Démarrage du job de rappels emails');
+    logger.info('='.repeat(60));
 
     const results = {
       rappelsAvantEcheance: null,
@@ -282,13 +283,13 @@ class EmailRemindersJob {
       results.relancesRetard = await this.sendRelancesRetard();
       results.rappelsCotisation = await this.sendRappelsCotisation();
 
-      console.log('='.repeat(60));
-      console.log('[EmailReminders] Job terminé avec succès');
-      console.log('='.repeat(60));
+      logger.info('='.repeat(60));
+      logger.info('[EmailReminders] Job terminé avec succès');
+      logger.info('='.repeat(60));
 
       return results;
     } catch (error) {
-      console.error('[EmailReminders] Erreur lors de l\'exécution du job:', error);
+      logger.error('[EmailReminders] Erreur lors de l\'exécution du job:', error);
       throw error;
     }
   }
@@ -301,12 +302,12 @@ if (require.main === module) {
 
   job.runAll()
     .then(results => {
-      console.log('\nRésultats:', JSON.stringify(results, null, 2));
+      logger.info('\nRésultats:', JSON.stringify(results, null, 2));
       sequelize.close();
       process.exit(0);
     })
     .catch(error => {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       sequelize.close();
       process.exit(1);
     });

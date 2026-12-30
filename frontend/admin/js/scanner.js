@@ -207,7 +207,7 @@ function handleBarcodeKeydown(e) {
   }
 
   // Caracteres valides pour code-barre (lettres, chiffres, tirets)
-  if (e.key.length === 1 && /[a-zA-Z0-9\-]/.test(e.key)) {
+  if (e.key.length === 1 && /[a-zA-Z0-9-]/.test(e.key)) {
     // Si on n'est pas dans un input, capturer le caractere
     if (!isInputField) {
       e.preventDefault();

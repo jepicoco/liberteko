@@ -55,3 +55,6 @@ TEST_LOGGING.bat
 AUDIT_REPORT.md
 nul
 .claude/settings.local.json
+
+# Exports PDF generes localement
+/*.pdf

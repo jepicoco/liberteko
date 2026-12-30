@@ -3,6 +3,8 @@
  */
 
 const ThematiqueService = require('../services/thematiqueService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Liste les thematiques avec filtres
@@ -23,8 +25,8 @@ exports.lister = async (req, res) => {
     const result = await ThematiqueService.lister(options);
     res.json(result);
   } catch (error) {
-    console.error('Erreur listing thematiques:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur listing thematiques:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -42,8 +44,8 @@ exports.getById = async (req, res) => {
 
     res.json(thematique);
   } catch (error) {
-    console.error('Erreur get thematique:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur get thematique:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -68,7 +70,7 @@ exports.creer = async (req, res) => {
 
     res.status(201).json(thematique);
   } catch (error) {
-    console.error('Erreur creation thematique:', error);
+    logger.error('Erreur creation thematique:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -82,7 +84,7 @@ exports.modifier = async (req, res) => {
     const thematique = await ThematiqueService.modifier(req.params.id, req.body);
     res.json(thematique);
   } catch (error) {
-    console.error('Erreur modification thematique:', error);
+    logger.error('Erreur modification thematique:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -97,7 +99,7 @@ exports.supprimer = async (req, res) => {
     const result = await ThematiqueService.supprimer(req.params.id, hard);
     res.json(result);
   } catch (error) {
-    console.error('Erreur suppression thematique:', error);
+    logger.error('Erreur suppression thematique:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -117,7 +119,7 @@ exports.ajouterAlias = async (req, res) => {
     const result = await ThematiqueService.ajouterAlias(req.params.id, alias);
     res.status(201).json(result);
   } catch (error) {
-    console.error('Erreur ajout alias:', error);
+    logger.error('Erreur ajout alias:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -131,7 +133,7 @@ exports.supprimerAlias = async (req, res) => {
     const result = await ThematiqueService.supprimerAlias(req.params.aliasId);
     res.json(result);
   } catch (error) {
-    console.error('Erreur suppression alias:', error);
+    logger.error('Erreur suppression alias:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -152,7 +154,7 @@ exports.fusionner = async (req, res) => {
     const result = await ThematiqueService.fusionner(sourceId, cibleId, userId);
     res.json(result);
   } catch (error) {
-    console.error('Erreur fusion thematiques:', error);
+    logger.error('Erreur fusion thematiques:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -166,8 +168,8 @@ exports.getStats = async (req, res) => {
     const stats = await ThematiqueService.getStats();
     res.json(stats);
   } catch (error) {
-    console.error('Erreur stats thematiques:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur stats thematiques:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -190,8 +192,8 @@ exports.autocomplete = async (req, res) => {
 
     res.json(thematiques);
   } catch (error) {
-    console.error('Erreur autocomplete:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur autocomplete:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -205,8 +207,8 @@ exports.detecterDoublons = async (req, res) => {
     const doublons = await ThematiqueService.detecterDoublons(seuil);
     res.json(doublons);
   } catch (error) {
-    console.error('Erreur detection doublons:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur detection doublons:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -220,8 +222,8 @@ exports.getThematiquesArticle = async (req, res) => {
     const thematiques = await ThematiqueService.getThematiquesArticle(typeArticle, articleId);
     res.json(thematiques);
   } catch (error) {
-    console.error('Erreur get thematiques article:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur get thematiques article:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -258,7 +260,7 @@ exports.ajouterLien = async (req, res) => {
 
     res.status(201).json(lien);
   } catch (error) {
-    console.error('Erreur ajout lien:', error);
+    logger.error('Erreur ajout lien:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -287,7 +289,7 @@ exports.modifierForce = async (req, res) => {
 
     res.json(lien);
   } catch (error) {
-    console.error('Erreur modification force:', error);
+    logger.error('Erreur modification force:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -310,7 +312,7 @@ exports.supprimerLien = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur suppression lien:', error);
+    logger.error('Erreur suppression lien:', error);
     res.status(400).json({ error: error.message });
   }
 };

@@ -192,7 +192,7 @@ describe('authController - login', () => {
       email: 'user@example.com',
       code_barre: 'USR001',
       statut: 'actif',
-      role: 'usager',
+      role: 'benevole',
       modules_autorises: ['ludotheque'],
       comparePassword: jest.fn().mockResolvedValue(true),
       generateAuthToken: jest.fn().mockReturnValue('mock-jwt-token')
@@ -221,13 +221,13 @@ describe('authController - login', () => {
         email: 'user@example.com',
         code_barre: 'USR001',
         statut: 'actif',
-        role: 'usager',
+        role: 'benevole',
         modules_autorises: ['ludotheque']
       }
     });
   });
 
-  it('devrait utiliser role par defaut "usager" si role non defini', async () => {
+  it('devrait refuser (403) un compte sans role administratif', async () => {
     const { req, res } = createMocks(
       { email: 'user@example.com', password: 'password123' }
     );
@@ -249,12 +249,10 @@ describe('authController - login', () => {
 
     await authController.login(req, res);
 
+    // Un compte sans role administratif (usager ou null) n'accede pas a l'interface admin
+    expect(res.status).toHaveBeenCalledWith(403);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user: expect.objectContaining({
-          role: 'usager'
-        })
-      })
+      expect.objectContaining({ error: 'Access denied' })
     );
   });
 
@@ -1080,6 +1078,7 @@ describe('authController - Cas limites', () => {
       prenom: 'John',
       email: 'test@example.com',
       statut: 'actif',
+      role: 'administrateur',
       modules_autorises: null,
       comparePassword: jest.fn().mockResolvedValue(true),
       generateAuthToken: jest.fn().mockReturnValue('token')

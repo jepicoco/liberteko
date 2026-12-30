@@ -1,4 +1,5 @@
 const { EventTrigger, TemplateMessage } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Récupère tous les déclencheurs d'événements
@@ -22,7 +23,7 @@ exports.getAll = async (req, res) => {
       data: triggers
     });
   } catch (error) {
-    console.error('Erreur récupération déclencheurs:', error);
+    logger.error('Erreur récupération déclencheurs:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la récupération des déclencheurs'
@@ -51,7 +52,7 @@ exports.getById = async (req, res) => {
       data: trigger
     });
   } catch (error) {
-    console.error('Erreur récupération déclencheur:', error);
+    logger.error('Erreur récupération déclencheur:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la récupération du déclencheur'
@@ -80,7 +81,7 @@ exports.getByCode = async (req, res) => {
       data: trigger
     });
   } catch (error) {
-    console.error('Erreur récupération déclencheur:', error);
+    logger.error('Erreur récupération déclencheur:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la récupération du déclencheur'
@@ -111,7 +112,7 @@ exports.create = async (req, res) => {
       data: trigger
     });
   } catch (error) {
-    console.error('Erreur création déclencheur:', error);
+    logger.error('Erreur création déclencheur:', error);
 
     if (error.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({
@@ -152,7 +153,7 @@ exports.update = async (req, res) => {
       data: trigger
     });
   } catch (error) {
-    console.error('Erreur mise à jour déclencheur:', error);
+    logger.error('Erreur mise à jour déclencheur:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la mise à jour du déclencheur'
@@ -183,7 +184,7 @@ exports.delete = async (req, res) => {
       message: 'Déclencheur supprimé avec succès'
     });
   } catch (error) {
-    console.error('Erreur suppression déclencheur:', error);
+    logger.error('Erreur suppression déclencheur:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la suppression du déclencheur'
@@ -215,7 +216,7 @@ exports.toggleEmail = async (req, res) => {
       data: trigger
     });
   } catch (error) {
-    console.error('Erreur toggle email:', error);
+    logger.error('Erreur toggle email:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la modification'
@@ -247,7 +248,7 @@ exports.toggleSMS = async (req, res) => {
       data: trigger
     });
   } catch (error) {
-    console.error('Erreur toggle SMS:', error);
+    logger.error('Erreur toggle SMS:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la modification'
@@ -282,7 +283,7 @@ exports.getAvailableTemplates = async (req, res) => {
       data: templates
     });
   } catch (error) {
-    console.error('Erreur récupération templates:', error);
+    logger.error('Erreur récupération templates:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la récupération des templates'
@@ -320,7 +321,7 @@ exports.getStats = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur récupération statistiques:', error);
+    logger.error('Erreur récupération statistiques:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la récupération des statistiques'

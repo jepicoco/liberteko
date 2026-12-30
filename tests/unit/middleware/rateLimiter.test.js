@@ -31,11 +31,11 @@ describe('Rate Limiter Middleware', () => {
 
   describe('apiLimiter', () => {
     it('devrait avoir la bonne configuration', () => {
-      const apiConfig = mockConfigs.find(config => config.max === 100);
+      const apiConfig = mockConfigs.find(config => config.max === 500);
 
       expect(apiConfig).toBeDefined();
       expect(apiConfig.windowMs).toBe(15 * 60 * 1000); // 15 minutes
-      expect(apiConfig.max).toBe(100);
+      expect(apiConfig.max).toBe(500);
       expect(apiConfig.message).toEqual({
         error: 'Trop de requêtes',
         message: 'Vous avez dépassé le nombre maximum de requêtes. Veuillez réessayer dans 15 minutes.',
@@ -51,7 +51,7 @@ describe('Rate Limiter Middleware', () => {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'development';
 
-      const apiConfig = mockConfigs.find(config => config.max === 100);
+      const apiConfig = mockConfigs.find(config => config.max === 500);
 
       // Le skip devrait retourner true car NODE_ENV !== 'production'
       expect(apiConfig.skip()).toBe(true);
@@ -63,7 +63,7 @@ describe('Rate Limiter Middleware', () => {
       // Note: La fonction skip capture isRateLimitDisabled au moment du chargement du module
       // Donc on ne peut pas changer dynamiquement NODE_ENV après le require
       // Ce test vérifie juste que la fonction skip existe et est cohérente
-      const apiConfig = mockConfigs.find(config => config.max === 100);
+      const apiConfig = mockConfigs.find(config => config.max === 500);
 
       // La fonction skip est définie et évalue l'environnement
       expect(apiConfig.skip).toBeDefined();
@@ -82,7 +82,7 @@ describe('Rate Limiter Middleware', () => {
       process.env.NODE_ENV = 'production';
       process.env.DISABLE_RATE_LIMIT = 'true';
 
-      const apiConfig = mockConfigs.find(config => config.max === 100);
+      const apiConfig = mockConfigs.find(config => config.max === 500);
 
       // Le skip devrait retourner true même en production car DISABLE_RATE_LIMIT = 'true'
       expect(apiConfig.skip()).toBe(true);
@@ -99,12 +99,12 @@ describe('Rate Limiter Middleware', () => {
   describe('loginLimiter', () => {
     it('devrait avoir la bonne configuration', () => {
       const loginConfig = mockConfigs.find(config =>
-        config.max === 5 && config.skipSuccessfulRequests === true
+        config.max === 20 && config.skipSuccessfulRequests === true
       );
 
       expect(loginConfig).toBeDefined();
       expect(loginConfig.windowMs).toBe(15 * 60 * 1000); // 15 minutes
-      expect(loginConfig.max).toBe(5); // 5 tentatives max
+      expect(loginConfig.max).toBe(20); // 20 tentatives max
       expect(loginConfig.message).toEqual({
         error: 'Trop de tentatives de connexion',
         message: 'Trop de tentatives de connexion depuis cette adresse IP. Veuillez réessayer dans 15 minutes.',
@@ -119,7 +119,7 @@ describe('Rate Limiter Middleware', () => {
 
     it('devrait avoir skipSuccessfulRequests activé', () => {
       const loginConfig = mockConfigs.find(config =>
-        config.max === 5 && config.skipSuccessfulRequests === true
+        config.max === 20 && config.skipSuccessfulRequests === true
       );
 
       expect(loginConfig.skipSuccessfulRequests).toBe(true);
@@ -130,7 +130,7 @@ describe('Rate Limiter Middleware', () => {
       process.env.NODE_ENV = 'development';
 
       const loginConfig = mockConfigs.find(config =>
-        config.max === 5 && config.skipSuccessfulRequests === true
+        config.max === 20 && config.skipSuccessfulRequests === true
       );
 
       expect(loginConfig.skip()).toBe(true);
@@ -258,21 +258,21 @@ describe('Rate Limiter Middleware', () => {
   });
 
   describe('Valeurs de configuration', () => {
-    it('apiLimiter: 100 requêtes / 15 minutes', () => {
-      const config = mockConfigs.find(config => config.max === 100);
+    it('apiLimiter: 500 requêtes / 15 minutes', () => {
+      const config = mockConfigs.find(config => config.max === 500);
 
       expect(config).toBeDefined();
-      expect(config.max).toBe(100);
+      expect(config.max).toBe(500);
       expect(config.windowMs).toBe(15 * 60 * 1000);
     });
 
-    it('loginLimiter: 5 tentatives / 15 minutes', () => {
+    it('loginLimiter: 20 tentatives / 15 minutes', () => {
       const config = mockConfigs.find(config =>
-        config.max === 5 && config.skipSuccessfulRequests === true
+        config.max === 20 && config.skipSuccessfulRequests === true
       );
 
       expect(config).toBeDefined();
-      expect(config.max).toBe(5);
+      expect(config.max).toBe(20);
       expect(config.windowMs).toBe(15 * 60 * 1000);
     });
 
@@ -300,7 +300,7 @@ describe('Rate Limiter Middleware', () => {
 
   describe('Messages d\'erreur', () => {
     it('apiLimiter devrait avoir un message approprié', () => {
-      const config = mockConfigs.find(config => config.max === 100);
+      const config = mockConfigs.find(config => config.max === 500);
 
       expect(config).toBeDefined();
       expect(config.message.error).toBe('Trop de requêtes');
@@ -310,7 +310,7 @@ describe('Rate Limiter Middleware', () => {
 
     it('loginLimiter devrait avoir un message approprié', () => {
       const config = mockConfigs.find(config =>
-        config.max === 5 && config.skipSuccessfulRequests === true
+        config.max === 20 && config.skipSuccessfulRequests === true
       );
 
       expect(config).toBeDefined();
@@ -424,10 +424,10 @@ describe('Rate Limiter Middleware', () => {
       const maxValues = mockConfigs.map(c => c.max);
       const windowValues = mockConfigs.map(c => c.windowMs);
 
-      // apiLimiter: 100 req/15min
-      expect(maxValues).toContain(100);
-      // loginLimiter: 5 req/15min
-      expect(maxValues).toContain(5);
+      // apiLimiter: 500 req/15min
+      expect(maxValues).toContain(500);
+      // loginLimiter: 20 req/15min
+      expect(maxValues).toContain(20);
       // resetPasswordLimiter et registerLimiter: 3 req/1h
       expect(maxValues.filter(v => v === 3).length).toBe(2);
 

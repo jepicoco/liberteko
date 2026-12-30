@@ -6,7 +6,7 @@
 let structures = [];
 let organisations = [];
 let utilisateursDisponibles = [];
-let availableConnectors = { email: [], sms: [] };
+const availableConnectors = { email: [], sms: [] };
 
 // Helper pour parser modules_actifs (peut etre string JSON ou array)
 function parseModulesActifs(modules) {
@@ -678,12 +678,6 @@ async function removeAcces(structureId, userId) {
 
 // ==================== UTILITAIRES ====================
 
-function escapeHtml(str) {
-  if (!str) return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 // Export pour utilisation globale
 window.initStructuresPage = initStructuresPage;

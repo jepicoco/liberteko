@@ -693,8 +693,7 @@ class FamilleService {
     const tarifIndividuel = await TarifCotisation.findOne({
       where: {
         actif: true,
-        nom: { [Op.like]: '%annuel%' },
-        nom: { [Op.notLike]: '%famille%' }
+        nom: { [Op.like]: '%annuel%', [Op.notLike]: '%famille%' }
       },
       order: [['montant', 'ASC']]
     });

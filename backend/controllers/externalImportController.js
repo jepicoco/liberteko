@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs').promises;
 const https = require('https');
 const http = require('http');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // Dossier pour les images uploadees
 const UPLOADS_DIR = path.join(__dirname, '../../frontend/uploads');
@@ -228,7 +229,7 @@ const createOrUpdateJeu = async (req, res) => {
     return res.status(500).json({
       success: false,
       error: 'INTERNAL_ERROR',
-      message: error.message || 'Erreur lors de la creation/mise a jour'
+      message: safeErrorMessage(error) || 'Erreur lors de la creation/mise a jour'
     });
   }
 };

@@ -29,6 +29,8 @@ const {
 const fs = require('fs');
 const path = require('path');
 const csv = require('csv-parser');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // Mapping des codes de langue vers noms complets
 const LANGUE_MAPPING = {
@@ -484,10 +486,10 @@ async function extractAndSaveEans(jeuId, eanString, source = 'import') {
         saved.push(ean);
       } else if (jeuEan.jeu_id !== jeuId) {
         // EAN deja utilise par un autre jeu - log warning
-        console.warn(`EAN ${ean} deja utilise par jeu ${jeuEan.jeu_id}`);
+        logger.warn(`EAN ${ean} deja utilise par jeu ${jeuEan.jeu_id}`);
       }
     } catch (error) {
-      console.error(`Erreur sauvegarde EAN ${ean}:`, error.message);
+      logger.error(`Erreur sauvegarde EAN ${ean}:`, error.message);
     }
   }
 
@@ -849,7 +851,7 @@ const previewImport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur preview import:', error);
+    logger.error('Erreur preview import:', error);
 
     // Nettoyer le fichier en cas d'erreur
     if (req.file) {
@@ -858,7 +860,7 @@ const previewImport = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -971,7 +973,7 @@ const importJeux = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur import:', error);
+    logger.error('Erreur import:', error);
 
     // Nettoyer le fichier en cas d'erreur
     if (req.file) {
@@ -980,7 +982,7 @@ const importJeux = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -1175,7 +1177,7 @@ const previewListImport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur preview import listes:', error);
+    logger.error('Erreur preview import listes:', error);
 
     if (req.file) {
       fs.unlink(req.file.path, () => {});
@@ -1183,7 +1185,7 @@ const previewListImport = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -1327,7 +1329,7 @@ const importJeuxFromLists = async (req, res) => {
               }
 
             } catch (themeError) {
-              console.error(`Erreur creation thematique ${listeNom}:`, themeError.message);
+              logger.error(`Erreur creation thematique ${listeNom}:`, themeError.message);
             }
           }
         }
@@ -1350,7 +1352,7 @@ const importJeuxFromLists = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur import listes:', error);
+    logger.error('Erreur import listes:', error);
 
     if (req.file) {
       fs.unlink(req.file.path, () => {});
@@ -1358,7 +1360,7 @@ const importJeuxFromLists = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -1529,7 +1531,7 @@ const importJeuxFromListsStream = async (req, res) => {
               }
 
             } catch (themeError) {
-              console.error(`Erreur creation thematique ${listeNom}:`, themeError.message);
+              logger.error(`Erreur creation thematique ${listeNom}:`, themeError.message);
             }
           }
         }
@@ -1583,7 +1585,7 @@ const importJeuxFromListsStream = async (req, res) => {
     res.end();
 
   } catch (error) {
-    console.error('Erreur import listes stream:', error);
+    logger.error('Erreur import listes stream:', error);
 
     if (req.file) {
       fs.unlink(req.file.path, () => {});

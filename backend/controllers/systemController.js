@@ -7,6 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const migrationService = require('../services/migrationService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * GET /api/system/version
@@ -83,7 +84,7 @@ async function runMigrations(req, res) {
     res.status(500).json({
       success: false,
       error: 'Erreur lors de l\'execution des migrations',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 }

@@ -74,18 +74,15 @@ describe('verifyToken Middleware', () => {
       expect(res.status).not.toHaveBeenCalled();
     });
 
-    it('devrait authentifier avec un token dans query parameter', async () => {
+    it('devrait refuser un token passe en query parameter (securite)', async () => {
       const { req, res, next } = createMocks(null, 'query-token-456');
-
-      jwt.verify.mockReturnValue({ id: 2 });
-      Utilisateur.findByPk.mockResolvedValue(mockUser);
 
       await verifyToken(req, res, next);
 
-      expect(jwt.verify).toHaveBeenCalledWith('query-token-456', 'test-secret-key-for-testing-purposes');
-      expect(Utilisateur.findByPk).toHaveBeenCalledWith(2);
-      expect(req.user).toEqual(mockUser);
-      expect(next).toHaveBeenCalled();
+      // Les tokens en query string sont desactives (exposition dans les logs et l'historique)
+      expect(jwt.verify).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(next).not.toHaveBeenCalled();
     });
 
     it('devrait prioriser le header Authorization sur query parameter', async () => {

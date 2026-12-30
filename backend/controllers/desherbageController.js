@@ -21,6 +21,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const logger = require('../utils/logger');
+const stockService = require('../services/stockService');
 
 // Mapping type_article -> Model (legacy)
 const ARTICLE_MODELS = {
@@ -641,6 +642,33 @@ exports.removeArticleFromLot = async (req, res) => {
 };
 
 /**
+ * Trace dans le journal de stock la sortie ou la reintegration d'un exemplaire
+ * (V2 uniquement : les sorties legacy par article n'ont pas d'exemplaire).
+ */
+async function tracerSortieDesherbage(articleSortie, lot, userId, structureId, typeMouvement) {
+  if (!articleSortie.type_exemplaire || !articleSortie.exemplaire_id) return;
+  const exemplaire = await articleSortie.getExemplaire();
+  if (!exemplaire) return;
+
+  const apres = stockService.snapshot(exemplaire);
+  const avant = typeMouvement === 'sortie'
+    ? { ...apres, statut: articleSortie.statut_precedent || 'disponible', etat: articleSortie.etat_avant_sortie || apres.etat }
+    : { ...apres, statut: 'sorti' };
+
+  await stockService.tracer(articleSortie.type_exemplaire, exemplaire, {
+    typeMouvement,
+    avant,
+    apres,
+    userId,
+    structureId: structureId || lot.structure_id || null,
+    source: 'desherbage',
+    referenceType: 'lot_sortie',
+    referenceId: lot.id,
+    motif: typeMouvement === 'sortie' ? `Desherbage lot ${lot.numero}` : `Reintegration depuis le lot ${lot.numero}`
+  });
+}
+
+/**
  * Valider un lot (articles passent en statut 'sorti')
  */
 exports.validerLot = async (req, res) => {
@@ -669,9 +697,10 @@ exports.validerLot = async (req, res) => {
       });
     }
 
-    // Marquer chaque article comme sorti
+    // Marquer chaque article comme sorti (et tracer le mouvement de stock)
     for (const articleSortie of lot.articles) {
       await articleSortie.marquerArticleSorti(lot);
+      await tracerSortieDesherbage(articleSortie, lot, userId, req.structureId, 'sortie');
     }
 
     // Mettre a jour le statut du lot
@@ -805,6 +834,7 @@ exports.reintegrerArticle = async (req, res) => {
 
     // Reintegrer l'article
     await articleSortie.reintegrer(userId);
+    await tracerSortieDesherbage(articleSortie, lot, userId, req.structureId, 'reintegration');
 
     // Si le lot a ete exporte, generer ecritures de contrepassation
     if (lot.statut === 'exporte') {

@@ -23,6 +23,9 @@ const createMocks = (body = {}, params = {}, query = {}) => {
 
 // Mock des modeles Sequelize
 jest.mock('../../../backend/models', () => ({
+  sequelize: {
+    transaction: jest.fn()
+  },
   Livre: {
     findAll: jest.fn(),
     findByPk: jest.fn(),
@@ -37,16 +40,20 @@ jest.mock('../../../backend/models', () => ({
     findByPk: jest.fn()
   },
   GenreLitteraire: {
-    findAll: jest.fn()
+    findAll: jest.fn(),
+    count: jest.fn()
   },
   FormatLivre: {
-    findAll: jest.fn()
+    findAll: jest.fn(),
+    count: jest.fn()
   },
   CollectionLivre: {
-    findAll: jest.fn()
+    findAll: jest.fn(),
+    count: jest.fn()
   },
   EmplacementLivre: {
-    findAll: jest.fn()
+    findAll: jest.fn(),
+    count: jest.fn()
   },
   Auteur: {},
   Editeur: {},
@@ -92,6 +99,12 @@ const {
   Auteur, Editeur, Theme, Langue,
   LivreAuteur, LivreEditeur, LivreGenre, LivreTheme, LivreLangue
 } = require('../../../backend/models');
+const { sequelize: mockSequelize } = require('../../../backend/models');
+
+// Transaction simulee pour create/update (resetMocks: valeur redefinie avant chaque test)
+beforeEach(() => {
+  mockSequelize.transaction.mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() });
+});
 
 describe('livreController - getAllLivres', () => {
   beforeEach(() => {
@@ -431,24 +444,25 @@ describe('livreController - createLivre', () => {
         nb_pages: 320,
         format_id: 1,
         statut: 'disponible'
-      })
+      }),
+      { transaction: expect.anything() }
     );
 
-    expect(LivreAuteur.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 } });
+    expect(LivreAuteur.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 }, transaction: expect.anything() });
     expect(LivreAuteur.bulkCreate).toHaveBeenCalledWith([
-      { livre_id: 1, auteur_id: 1 }
-    ]);
+      { livre_id: 1, auteur_id: 1, role: 'auteur' }
+    ], { ignoreDuplicates: true, transaction: expect.anything() });
 
-    expect(LivreEditeur.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 } });
+    expect(LivreEditeur.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 }, transaction: expect.anything() });
     expect(LivreEditeur.bulkCreate).toHaveBeenCalledWith([
       { livre_id: 1, editeur_id: 1 }
-    ]);
+    ], { transaction: expect.anything() });
 
-    expect(LivreGenre.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 } });
+    expect(LivreGenre.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 }, transaction: expect.anything() });
     expect(LivreGenre.bulkCreate).toHaveBeenCalledWith([
       { livre_id: 1, genre_id: 1 },
       { livre_id: 1, genre_id: 2 }
-    ]);
+    ], { transaction: expect.anything() });
 
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({
@@ -471,11 +485,11 @@ describe('livreController - createLivre', () => {
 
     await livreController.createLivre(req, res);
 
-    expect(LivreTheme.destroy).toHaveBeenCalledWith({ where: { livre_id: 2 } });
+    expect(LivreTheme.destroy).toHaveBeenCalledWith({ where: { livre_id: 2 }, transaction: expect.anything() });
     expect(LivreTheme.bulkCreate).toHaveBeenCalledWith([
       { livre_id: 2, theme_id: 3 },
       { livre_id: 2, theme_id: 4 }
-    ]);
+    ], { transaction: expect.anything() });
   });
 
   it('devrait synchroniser les langues', async () => {
@@ -492,11 +506,11 @@ describe('livreController - createLivre', () => {
 
     await livreController.createLivre(req, res);
 
-    expect(LivreLangue.destroy).toHaveBeenCalledWith({ where: { livre_id: 3 } });
+    expect(LivreLangue.destroy).toHaveBeenCalledWith({ where: { livre_id: 3 }, transaction: expect.anything() });
     expect(LivreLangue.bulkCreate).toHaveBeenCalledWith([
       { livre_id: 3, langue_id: 1 },
       { livre_id: 3, langue_id: 2 }
-    ]);
+    ], { transaction: expect.anything() });
   });
 
   it('devrait gerer les tableaux vides pour les relations', async () => {
@@ -513,10 +527,10 @@ describe('livreController - createLivre', () => {
 
     await livreController.createLivre(req, res);
 
-    expect(LivreAuteur.destroy).toHaveBeenCalledWith({ where: { livre_id: 4 } });
+    expect(LivreAuteur.destroy).toHaveBeenCalledWith({ where: { livre_id: 4 }, transaction: expect.anything() });
     expect(LivreAuteur.bulkCreate).not.toHaveBeenCalled();
 
-    expect(LivreGenre.destroy).toHaveBeenCalledWith({ where: { livre_id: 4 } });
+    expect(LivreGenre.destroy).toHaveBeenCalledWith({ where: { livre_id: 4 }, transaction: expect.anything() });
     expect(LivreGenre.bulkCreate).not.toHaveBeenCalled();
   });
 
@@ -681,16 +695,16 @@ describe('livreController - updateLivre', () => {
 
     expect(mockLivre.save).toHaveBeenCalled();
 
-    expect(LivreAuteur.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 } });
+    expect(LivreAuteur.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 }, transaction: expect.anything() });
     expect(LivreAuteur.bulkCreate).toHaveBeenCalledWith([
-      { livre_id: 1, auteur_id: 1 },
-      { livre_id: 1, auteur_id: 2 }
-    ]);
+      { livre_id: 1, auteur_id: 1, role: 'auteur' },
+      { livre_id: 1, auteur_id: 2, role: 'auteur' }
+    ], { ignoreDuplicates: true, transaction: expect.anything() });
 
-    expect(LivreGenre.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 } });
+    expect(LivreGenre.destroy).toHaveBeenCalledWith({ where: { livre_id: 1 }, transaction: expect.anything() });
     expect(LivreGenre.bulkCreate).toHaveBeenCalledWith([
       { livre_id: 1, genre_id: 3 }
-    ]);
+    ], { transaction: expect.anything() });
 
     expect(res.json).toHaveBeenCalledWith({
       message: 'Livre updated successfully',
@@ -1106,13 +1120,13 @@ describe('livreController - getStats', () => {
     expect(Livre.count).toHaveBeenNthCalledWith(2, { where: { statut: 'disponible' } });
     expect(Livre.count).toHaveBeenNthCalledWith(3, { where: { statut: 'emprunte' } });
 
-    expect(res.json).toHaveBeenCalledWith({
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       stats: {
         total: 150,
         disponibles: 120,
         empruntes: 30
       }
-    });
+    }));
   });
 
   it('devrait retourner 500 en cas d\'erreur', async () => {

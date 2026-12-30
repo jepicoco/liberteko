@@ -4,6 +4,8 @@ const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
 const limiteEmpruntService = require('../services/limiteEmpruntService');
 const charteValidationService = require('../services/charteValidationService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // Configuration des modules pour l'emprunt multi-collection
 const EMPRUNT_MODULES = {
@@ -73,10 +75,10 @@ const getAllEmprunts = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get emprunts error:', error);
+    logger.error('Get emprunts error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -115,10 +117,10 @@ const getEmpruntById = async (req, res) => {
 
     res.json({ emprunt: data });
   } catch (error) {
-    console.error('Get emprunt error:', error);
+    logger.error('Get emprunt error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -303,7 +305,7 @@ const createEmprunt = async (req, res) => {
         await eventTriggerService.triggerEmpruntCreated(emprunt, utilisateur, item);
       }
     } catch (eventError) {
-      console.error('Erreur déclenchement événement:', eventError);
+      logger.error('Erreur déclenchement événement:', eventError);
       // Ne pas bloquer la création si l'événement échoue
     }
 
@@ -326,7 +328,7 @@ const createEmprunt = async (req, res) => {
     // Rollback en cas d'erreur
     await transaction.rollback();
 
-    console.error('Create emprunt error:', error);
+    logger.error('Create emprunt error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -337,7 +339,7 @@ const createEmprunt = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -456,7 +458,7 @@ const retourEmprunt = async (req, res) => {
     try {
       await eventTriggerService.triggerEmpruntReturned(emprunt, emprunt.utilisateur, item);
     } catch (eventError) {
-      console.error('Erreur déclenchement événement:', eventError);
+      logger.error('Erreur déclenchement événement:', eventError);
       // Ne pas bloquer le retour si l'événement échoue
     }
 
@@ -500,10 +502,10 @@ const retourEmprunt = async (req, res) => {
     res.json(response);
   } catch (error) {
     await transaction.rollback();
-    console.error('Retour emprunt error:', error);
+    logger.error('Retour emprunt error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -673,7 +675,7 @@ const traiterRetourAvecReservation = async (req, res) => {
           lockedItem
         );
       } catch (eventError) {
-        console.error('Erreur déclenchement événement RESERVATION_PRETE:', eventError);
+        logger.error('Erreur déclenchement événement RESERVATION_PRETE:', eventError);
       }
 
       res.json({
@@ -694,10 +696,10 @@ const traiterRetourAvecReservation = async (req, res) => {
     }
   } catch (error) {
     await transaction.rollback();
-    console.error('Traiter retour avec reservation error:', error);
+    logger.error('Traiter retour avec reservation error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -744,7 +746,7 @@ const updateEmprunt = async (req, res) => {
       emprunt: data
     });
   } catch (error) {
-    console.error('Update emprunt error:', error);
+    logger.error('Update emprunt error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -755,7 +757,7 @@ const updateEmprunt = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -803,10 +805,10 @@ const deleteEmprunt = async (req, res) => {
     });
   } catch (error) {
     await transaction.rollback();
-    console.error('Delete emprunt error:', error);
+    logger.error('Delete emprunt error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -898,10 +900,10 @@ const getOverdueEmprunts = async (req, res) => {
       module: moduleCode || 'all'
     });
   } catch (error) {
-    console.error('Get overdue emprunts error:', error);
+    logger.error('Get overdue emprunts error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -937,10 +939,10 @@ const getLimitesSummary = async (req, res) => {
       limites: summary
     });
   } catch (error) {
-    console.error('Get limites summary error:', error);
+    logger.error('Get limites summary error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -987,10 +989,10 @@ const validerLimites = async (req, res) => {
       canOverride: !validation.blocking && validation.warnings.length > 0
     });
   } catch (error) {
-    console.error('Valider limites error:', error);
+    logger.error('Valider limites error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

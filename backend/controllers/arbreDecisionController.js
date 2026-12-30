@@ -6,6 +6,7 @@
 const arbreDecisionService = require('../services/arbreDecisionService');
 const { ArbreDecision, TarifCotisation, Utilisateur } = require('../models');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // ============================================================
 // CRUD ARBRE
@@ -52,7 +53,7 @@ exports.getArbre = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -97,7 +98,7 @@ exports.creerArbre = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -132,7 +133,7 @@ exports.modifierArbre = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -172,7 +173,7 @@ exports.supprimerArbre = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -250,7 +251,7 @@ exports.simulerArbre = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -291,7 +292,7 @@ exports.getStatut = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -317,7 +318,7 @@ exports.dupliquerArbre = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -344,7 +345,7 @@ exports.getTypesCondition = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -367,7 +368,7 @@ exports.getTags = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -394,7 +395,7 @@ exports.getOperationsReduction = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -420,7 +421,7 @@ exports.creerOperationReduction = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -473,7 +474,7 @@ exports.exportReductions = async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

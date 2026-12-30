@@ -241,9 +241,89 @@ async function bulkSendEmail() {
     return;
   }
 
-  showToast(`Envoi d'email à ${selected.length} adhérent(s)...`, 'info');
-  // TODO: Implémenter envoi groupé
-  console.log('Bulk email:', selected);
+  const result = await Swal.fire({
+    title: `Email groupé (${selected.length} destinataire(s))`,
+    html: `
+      <div class="text-start">
+        <div class="mb-3">
+          <label class="form-label">Objet</label>
+          <input id="bulk_email_objet" class="form-control" placeholder="Objet de l'email">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Message</label>
+          <textarea id="bulk_email_message" class="form-control" rows="6" placeholder="Votre message..."></textarea>
+        </div>
+      </div>`,
+    showCancelButton: true,
+    confirmButtonText: '<i class="bi bi-envelope"></i> Envoyer',
+    cancelButtonText: 'Annuler',
+    width: '600px',
+    preConfirm: () => {
+      const objet = document.getElementById('bulk_email_objet').value.trim();
+      const message = document.getElementById('bulk_email_message').value.trim();
+      if (!objet || !message) {
+        Swal.showValidationMessage('Veuillez renseigner l\'objet et le message');
+        return false;
+      }
+      return { objet, message };
+    }
+  });
+  if (!result.isConfirmed) return;
+
+  await runBulkSend(selected, {
+    label: 'email',
+    canSend: (a) => !!a.email,
+    send: (a) => apiRequest(`/adherents/${a.id}/send-email`, {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'custom', subject: result.value.objet, body: result.value.message })
+    })
+  });
+}
+
+/**
+ * Envoie sequentiellement un message a chaque adherent selectionne et affiche un bilan
+ * @param {Array} adherents - adherents selectionnes
+ * @param {Object} options - { label, canSend(adherent) => boolean, send(adherent) => Promise }
+ */
+async function runBulkSend(adherents, { label, canSend, send }) {
+  let envoyes = 0;
+  let ignores = 0;
+  const erreurs = [];
+
+  Swal.fire({
+    title: `Envoi des ${label}s en cours...`,
+    html: `<div id="bulk_progress">0 / ${adherents.length}</div>`,
+    allowOutsideClick: false,
+    showConfirmButton: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  for (let i = 0; i < adherents.length; i++) {
+    const adherent = adherents[i];
+    if (!canSend(adherent)) {
+      ignores++;
+    } else {
+      try {
+        await send(adherent);
+        envoyes++;
+      } catch (error) {
+        erreurs.push(`${adherent.prenom || ''} ${adherent.nom || ''} : ${error.message || 'erreur'}`);
+      }
+    }
+    const progress = document.getElementById('bulk_progress');
+    if (progress) progress.textContent = `${i + 1} / ${adherents.length}`;
+  }
+
+  await Swal.fire({
+    icon: erreurs.length === 0 ? 'success' : 'warning',
+    title: `Bilan de l'envoi groupé`,
+    html: `
+      <div class="text-start">
+        <p><i class="bi bi-check-circle text-success"></i> ${envoyes} ${label}(s) envoyé(s)</p>
+        ${ignores ? `<p><i class="bi bi-dash-circle text-muted"></i> ${ignores} ignoré(s) (coordonnée manquante)</p>` : ''}
+        ${erreurs.length ? `<p><i class="bi bi-x-circle text-danger"></i> ${erreurs.length} échec(s)</p><ul class="small text-muted">${erreurs.slice(0, 5).map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : ''}
+      </div>`
+  });
 }
 
 /**
@@ -256,9 +336,42 @@ async function bulkSendSMS() {
     return;
   }
 
-  showToast(`Envoi de SMS à ${selected.length} adhérent(s)...`, 'info');
-  // TODO: Implémenter envoi groupé
-  console.log('Bulk SMS:', selected);
+  const result = await Swal.fire({
+    title: `SMS groupé (${selected.length} destinataire(s))`,
+    html: `
+      <div class="text-start">
+        <label class="form-label">Message (max 160 caractères)</label>
+        <textarea id="bulk_sms_message" class="form-control" rows="4" maxlength="160" placeholder="Votre message..."></textarea>
+        <small class="text-muted"><span id="bulk_sms_count">0</span>/160 caractères</small>
+      </div>`,
+    showCancelButton: true,
+    confirmButtonText: '<i class="bi bi-phone"></i> Envoyer',
+    cancelButtonText: 'Annuler',
+    width: '500px',
+    didOpen: () => {
+      const textarea = document.getElementById('bulk_sms_message');
+      const counter = document.getElementById('bulk_sms_count');
+      textarea.addEventListener('input', () => { counter.textContent = textarea.value.length; });
+    },
+    preConfirm: () => {
+      const message = document.getElementById('bulk_sms_message').value.trim();
+      if (!message) {
+        Swal.showValidationMessage('Veuillez saisir un message');
+        return false;
+      }
+      return { message };
+    }
+  });
+  if (!result.isConfirmed) return;
+
+  await runBulkSend(selected, {
+    label: 'SMS',
+    canSend: (a) => !!a.telephone,
+    send: (a) => apiRequest(`/adherents/${a.id}/send-sms`, {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'custom', body: result.value.message })
+    })
+  });
 }
 
 /**

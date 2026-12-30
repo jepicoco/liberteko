@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const logger = require('../utils/logger');
 
 module.exports = (sequelize) => {
   const Livre = sequelize.define('Livre', {
@@ -152,7 +153,7 @@ module.exports = (sequelize) => {
             const codeBarreService = require('../services/codeBarreService');
             await codeBarreService.assignCode('livre', livre.code_barre, livre.id);
           } catch (err) {
-            console.warn(`Avertissement assignation code-barre livre: ${err.message}`);
+            logger.warn(`Avertissement assignation code-barre livre: ${err.message}`);
           }
         }
       }

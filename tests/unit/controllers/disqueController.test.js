@@ -23,6 +23,9 @@ const createMocks = (body = {}, params = {}, query = {}) => {
 
 // Mock des modeles Sequelize
 jest.mock('../../../backend/models', () => ({
+  sequelize: {
+    transaction: jest.fn()
+  },
   Disque: {
     findAll: jest.fn(),
     findByPk: jest.fn(),
@@ -40,20 +43,24 @@ jest.mock('../../../backend/models', () => ({
   },
   GenreMusical: {
     findAll: jest.fn(),
-    findByPk: jest.fn()
+    findByPk: jest.fn(),
+    count: jest.fn()
   },
   FormatDisque: {
     findAll: jest.fn(),
-    findByPk: jest.fn()
+    findByPk: jest.fn(),
+    count: jest.fn()
   },
   LabelDisque: {
     findAll: jest.fn(),
     findByPk: jest.fn(),
-    create: jest.fn()
+    create: jest.fn(),
+    count: jest.fn()
   },
   EmplacementDisque: {
     findAll: jest.fn(),
-    findByPk: jest.fn()
+    findByPk: jest.fn(),
+    count: jest.fn()
   },
   DisqueArtiste: {
     create: jest.fn(),
@@ -88,6 +95,12 @@ const {
   DisqueGenre,
   Emprunt
 } = require('../../../backend/models');
+const { sequelize: mockSequelize } = require('../../../backend/models');
+
+// Transaction simulee pour create/update (resetMocks: valeur redefinie avant chaque test)
+beforeEach(() => {
+  mockSequelize.transaction.mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() });
+});
 
 describe('disqueController - getAllDisques', () => {
   beforeEach(() => {
@@ -453,16 +466,17 @@ describe('disqueController - createDisque', () => {
         statut: 'disponible',
         etat: 'bon',
         prix_indicatif: 25.00
-      })
+      }),
+      { transaction: expect.anything() }
     );
 
     expect(DisqueArtiste.create).toHaveBeenCalledWith({
       disque_id: 1,
       artiste_id: 1,
       role: 'principal'
-    });
+    }, { transaction: expect.anything() });
 
-    expect(mockCreatedDisque.setGenresRef).toHaveBeenCalledWith([1, 2]);
+    expect(mockCreatedDisque.setGenresRef).toHaveBeenCalledWith([1, 2], { transaction: expect.anything() });
 
     expect(Disque.findByPk).toHaveBeenCalledWith(1, {
       include: expect.any(Array)
@@ -496,7 +510,8 @@ describe('disqueController - createDisque', () => {
         emplacement_id: null,
         statut: 'disponible',
         etat: 'bon'
-      })
+      }),
+      { transaction: expect.anything() }
     );
   });
 
@@ -526,17 +541,17 @@ describe('disqueController - createDisque', () => {
       disque_id: 1,
       artiste_id: 1,
       role: 'principal'
-    });
+    }, { transaction: expect.anything() });
     expect(DisqueArtiste.create).toHaveBeenNthCalledWith(2, {
       disque_id: 1,
       artiste_id: 2,
       role: 'featuring'
-    });
+    }, { transaction: expect.anything() });
     expect(DisqueArtiste.create).toHaveBeenNthCalledWith(3, {
       disque_id: 1,
       artiste_id: 3,
       role: 'producteur'
-    });
+    }, { transaction: expect.anything() });
   });
 
   it('devrait gerer artistes sans role (role par defaut)', async () => {
@@ -560,12 +575,12 @@ describe('disqueController - createDisque', () => {
       disque_id: 1,
       artiste_id: 1,
       role: 'principal'
-    });
+    }, { transaction: expect.anything() });
     expect(DisqueArtiste.create).toHaveBeenCalledWith({
       disque_id: 1,
       artiste_id: 2,
       role: 'principal'
-    });
+    }, { transaction: expect.anything() });
   });
 
   it('devrait gerer un disque sans artistes', async () => {
@@ -669,20 +684,22 @@ describe('disqueController - updateDisque', () => {
         annee_sortie: 2009,
         statut: 'disponible',
         etat: 'excellent'
-      })
+      }),
+      { transaction: expect.anything() }
     );
 
     expect(DisqueArtiste.destroy).toHaveBeenCalledWith({
-      where: { disque_id: 1 }
+      where: { disque_id: 1 },
+      transaction: expect.anything()
     });
 
     expect(DisqueArtiste.create).toHaveBeenCalledWith({
       disque_id: 1,
       artiste_id: 1,
       role: 'principal'
-    });
+    }, { transaction: expect.anything() });
 
-    expect(mockDisque.setGenresRef).toHaveBeenCalledWith([1, 2]);
+    expect(mockDisque.setGenresRef).toHaveBeenCalledWith([1, 2], { transaction: expect.anything() });
 
     expect(res.json).toHaveBeenCalledWith(mockUpdatedDisque);
   });
@@ -732,7 +749,8 @@ describe('disqueController - updateDisque', () => {
     await disqueController.updateDisque(req, res);
 
     expect(DisqueArtiste.destroy).toHaveBeenCalledWith({
-      where: { disque_id: 1 }
+      where: { disque_id: 1 },
+      transaction: expect.anything()
     });
     expect(DisqueArtiste.create).not.toHaveBeenCalled();
   });
@@ -779,7 +797,7 @@ describe('disqueController - updateDisque', () => {
 
     await disqueController.updateDisque(req, res);
 
-    expect(mockDisque.setGenresRef).toHaveBeenCalledWith([]);
+    expect(mockDisque.setGenresRef).toHaveBeenCalledWith([], { transaction: expect.anything() });
   });
 
   it('devrait retourner 404 si disque non trouve', async () => {
@@ -920,12 +938,12 @@ describe('disqueController - getStats', () => {
 
     expect(Artiste.count).toHaveBeenCalledWith({ where: { actif: true } });
 
-    expect(res.json).toHaveBeenCalledWith({
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       totalDisques: 150,
       disquesDisponibles: 120,
       disquesEmpruntes: 20,
       totalArtistes: 45
-    });
+    }));
   });
 
   it('devrait retourner 500 en cas d\'erreur', async () => {

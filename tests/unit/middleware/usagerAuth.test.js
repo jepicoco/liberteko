@@ -15,6 +15,11 @@ jest.mock('../../../backend/models', () => ({
   }
 }));
 
+jest.mock('../../../backend/utils/logger', () => ({
+  error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn()
+}));
+const logger = require('../../../backend/utils/logger');
+
 // Mock console.error pour eviter le bruit dans les tests
 const originalConsoleError = console.error;
 beforeAll(() => {
@@ -336,7 +341,7 @@ describe('authUsager Middleware', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
-    it('devrait logger l\'erreur en console', async () => {
+    it('devrait logger l\'erreur via le logger', async () => {
       const { req, res, next } = createMocks('Bearer valid-token');
 
       const dbError = new Error('Database error');
@@ -345,7 +350,7 @@ describe('authUsager Middleware', () => {
 
       await authUsager(req, res, next);
 
-      expect(console.error).toHaveBeenCalledWith('Erreur auth usager:', dbError);
+      expect(logger.error).toHaveBeenCalledWith('Erreur auth usager:', dbError);
     });
 
     it('devrait retourner 500 pour erreur inattendue non-JWT', async () => {

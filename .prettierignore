@@ -1,0 +1,7 @@
+node_modules
+frontend/vendor
+frontend/**/*.min.js
+logs
+coverage
+uploads
+package-lock.json

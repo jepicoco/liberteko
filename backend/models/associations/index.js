@@ -24,6 +24,7 @@ const setupProvenancesAssociations = require('./provenances');
 const setupDesherbageAssociations = require('./desherbage');
 const setupImportISOAssociations = require('./import-iso');
 const setupFoyersAssociations = require('./foyers');
+const setupStockAssociations = require('./stock');
 
 /**
  * Configure toutes les associations entre modeles
@@ -86,6 +87,9 @@ function setupAllAssociations(models) {
 
   // Foyers et relations familiales etendues
   setupFoyersAssociations(models);
+
+  // Gestion de stock (mouvements, inventaires)
+  setupStockAssociations(models);
 }
 
 module.exports = setupAllAssociations;

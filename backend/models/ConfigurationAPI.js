@@ -1,5 +1,6 @@
 const { DataTypes, Op } = require('sequelize');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 // Utilise la meme cle de chiffrement que les emails
 const ENCRYPTION_KEY = process.env.EMAIL_ENCRYPTION_KEY
@@ -31,7 +32,7 @@ function decryptValue(encryptedValue) {
     decrypted += decipher.final('utf8');
     return decrypted;
   } catch (error) {
-    console.error('Erreur dechiffrement:', error.message);
+    logger.error('Erreur dechiffrement:', error.message);
     return null;
   }
 }

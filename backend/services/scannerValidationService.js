@@ -16,6 +16,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const limiteEmpruntService = require('./limiteEmpruntService');
+const logger = require('../utils/logger');
 
 // Mapping type article -> module
 const TYPE_TO_MODULE = {
@@ -247,7 +248,7 @@ async function validateEmprunt({ utilisateurId, articleId, articleType, structur
     result.canProceed = result.blocking.length === 0;
 
   } catch (error) {
-    console.error('[ScannerValidation] Erreur:', error);
+    logger.error('[ScannerValidation] Erreur:', error);
     result.canProceed = false;
     result.blocking.push({
       type: 'erreur_systeme',
@@ -296,7 +297,7 @@ async function checkAdhesionOrganisation(utilisateur, structure) {
       result.joursRestants = cotisation.joursRestants();
     }
   } catch (error) {
-    console.error('[ScannerValidation] Erreur verification adhesion:', error);
+    logger.error('[ScannerValidation] Erreur verification adhesion:', error);
   }
 
   return result;
@@ -345,7 +346,7 @@ async function checkCotisation(utilisateurId, structureId) {
       }
     }
   } catch (error) {
-    console.error('[ScannerValidation] Erreur verification cotisation:', error);
+    logger.error('[ScannerValidation] Erreur verification cotisation:', error);
   }
 
   return result;
@@ -390,7 +391,7 @@ async function checkReservation(utilisateurId, articleType, articleId) {
       result.statut = reservation.statut;
     }
   } catch (error) {
-    console.error('[ScannerValidation] Erreur verification reservation:', error);
+    logger.error('[ScannerValidation] Erreur verification reservation:', error);
   }
 
   return result;
@@ -590,7 +591,7 @@ async function getLimitsSummary(utilisateurId, structureId) {
       };
     }
   } catch (error) {
-    console.error('[ScannerValidation] Erreur getLimitsSummary:', error);
+    logger.error('[ScannerValidation] Erreur getLimitsSummary:', error);
   }
 
   return summary;
@@ -705,7 +706,7 @@ async function getUserStatus(utilisateurId, structureId) {
     });
 
   } catch (error) {
-    console.error('[ScannerValidation] Erreur getUserStatus:', error);
+    logger.error('[ScannerValidation] Erreur getUserStatus:', error);
   }
 
   return status;
@@ -945,7 +946,7 @@ async function getReturnInfo(articleType, articleId, structureId) {
     }
 
   } catch (error) {
-    console.error('[ScannerValidation] Erreur getReturnInfo:', error);
+    logger.error('[ScannerValidation] Erreur getReturnInfo:', error);
   }
 
   return result;
@@ -1004,7 +1005,7 @@ async function getUserSummary(utilisateurId, structureId) {
       reservationsCount
     };
   } catch (error) {
-    console.error('[ScannerValidation] Erreur getUserSummary:', error);
+    logger.error('[ScannerValidation] Erreur getUserSummary:', error);
     return null;
   }
 }

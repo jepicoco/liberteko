@@ -148,40 +148,6 @@ class ThematiqueService {
   }
 
   /**
-   * Trouve ou cree une thematique par nom et type
-   */
-  static async findOrCreate(nom, type) {
-    const nomNormalise = this.normaliserNom(nom);
-
-    // Chercher thematique existante
-    let thematique = await Thematique.findOne({
-      where: { nom_normalise: nomNormalise, type }
-    });
-
-    if (thematique) {
-      return thematique;
-    }
-
-    // Chercher par alias
-    const alias = await ThematiqueAlias.findOne({
-      where: { alias_normalise: nomNormalise },
-      include: [{ model: Thematique, as: 'thematique' }]
-    });
-
-    if (alias && alias.thematique) {
-      return alias.thematique;
-    }
-
-    // Creer nouvelle thematique
-    return await Thematique.create({
-      nom,
-      nom_normalise: nomNormalise,
-      type,
-      actif: true
-    });
-  }
-
-  /**
    * Supprime une thematique (soft delete = desactivation)
    */
   static async supprimer(id, hard = false) {

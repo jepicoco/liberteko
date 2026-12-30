@@ -40,32 +40,38 @@ jest.mock('../../../backend/models', () => {
     GenreFilm: {
       findAll: jest.fn(),
       findByPk: jest.fn(),
-      create: jest.fn()
+      create: jest.fn(),
+      count: jest.fn()
     },
     Realisateur: {
       findAll: jest.fn(),
       findByPk: jest.fn(),
-      create: jest.fn()
+      create: jest.fn(),
+      count: jest.fn()
     },
     Acteur: {
       findAll: jest.fn(),
       findByPk: jest.fn(),
-      create: jest.fn()
+      create: jest.fn(),
+      count: jest.fn()
     },
     Studio: {
       findAll: jest.fn(),
       findByPk: jest.fn(),
-      create: jest.fn()
+      create: jest.fn(),
+      count: jest.fn()
     },
     SupportVideo: {
       findAll: jest.fn(),
       findByPk: jest.fn(),
-      create: jest.fn()
+      create: jest.fn(),
+      count: jest.fn()
     },
     EmplacementFilm: {
       findAll: jest.fn(),
       findByPk: jest.fn(),
-      create: jest.fn()
+      create: jest.fn(),
+      count: jest.fn()
     },
     Theme: {},
     Langue: {},
@@ -1570,7 +1576,7 @@ describe('filmController - getStats', () => {
     expect(Film.findAll).toHaveBeenCalledTimes(2);
     expect(sequelize.query).toHaveBeenCalledTimes(3);
 
-    expect(res.json).toHaveBeenCalledWith({
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       totalFilms: 150,
       filmsDisponibles: 120,
       filmsEmpruntes: 30,
@@ -1579,7 +1585,7 @@ describe('filmController - getStats', () => {
       filmsParClassification: expect.any(Array),
       topRealisateurs: expect.any(Array),
       topActeurs: expect.any(Array)
-    });
+    }));
   });
 
   it('devrait retourner 500 en cas d\'erreur', async () => {

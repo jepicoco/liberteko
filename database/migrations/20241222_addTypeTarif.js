@@ -155,11 +155,15 @@ async function down() {
   // Supprimer colonnes ajoutees
   try {
     await queryInterface.removeColumn('cotisations', 'type_tarif_id');
-  } catch (e) {}
+  } catch (e) {
+    // Colonne déjà absente : rollback idempotent
+  }
 
   try {
     await queryInterface.removeColumn('tarifs_cotisation', 'type_tarif_id');
-  } catch (e) {}
+  } catch (e) {
+    // Colonne déjà absente : rollback idempotent
+  }
 
   // Supprimer la table
   await queryInterface.dropTable('types_tarifs');

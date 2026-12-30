@@ -35,16 +35,16 @@ const validateSecrets = () => {
   for (const [name, value] of Object.entries(secrets)) {
     // Vérifier l'existence
     if (!value) {
-      console.error(`\n❌ ERREUR SECURITE: ${name} n'est pas défini dans les variables d'environnement`);
-      console.error(`   Veuillez définir ${name} dans votre fichier .env\n`);
+      logger.error(`\n❌ ERREUR SECURITE: ${name} n'est pas défini dans les variables d'environnement`);
+      logger.error(`   Veuillez définir ${name} dans votre fichier .env\n`);
       process.exit(1);
     }
 
     // Vérifier la longueur minimale
     if (value.length < 32) {
-      console.error(`\n❌ ERREUR SECURITE: ${name} doit contenir au moins 32 caractères`);
-      console.error(`   Longueur actuelle: ${value.length} caractères`);
-      console.error(`   Générez un secret fort avec: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"\n`);
+      logger.error(`\n❌ ERREUR SECURITE: ${name} doit contenir au moins 32 caractères`);
+      logger.error(`   Longueur actuelle: ${value.length} caractères`);
+      logger.error(`   Générez un secret fort avec: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"\n`);
       process.exit(1);
     }
 
@@ -52,16 +52,16 @@ const validateSecrets = () => {
     const lowerValue = value.toLowerCase();
     for (const weak of weakSecrets) {
       if (lowerValue.includes(weak)) {
-        console.error(`\n❌ ERREUR SECURITE: ${name} contient une valeur faible ("${weak}")`);
-        console.error(`   Utilisez un secret cryptographiquement sécurisé`);
-        console.error(`   Générez-en un avec: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"\n`);
+        logger.error(`\n❌ ERREUR SECURITE: ${name} contient une valeur faible ("${weak}")`);
+        logger.error(`   Utilisez un secret cryptographiquement sécurisé`);
+        logger.error(`   Générez-en un avec: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"\n`);
         process.exit(1);
       }
     }
   }
 
   if (process.env.NODE_ENV === 'production') {
-    console.log('✓ Validation des secrets: OK');
+    logger.info('✓ Validation des secrets: OK');
   }
 };
 
@@ -310,6 +310,11 @@ app.use('/api/scanner', require('./routes/scanner'));
 // Routes desherbage (lots de sortie, fonds propres)
 app.use('/api/desherbage', require('./routes/desherbage'));
 
+// Routes gestion de stock (exemplaires, mouvements, inventaires, lots BDP)
+app.use('/api/stock', require('./routes/stock'));
+app.use('/api/inventaires', require('./routes/inventaires'));
+app.use('/api/lots-bdp', require('./routes/lotsBDP'));
+
 // ============================================
 // ROUTES PORTAILS PUBLICS (/:slug/*)
 // Routes dynamiques basées sur les groupes frontend
@@ -341,7 +346,7 @@ const resolvePortal = async (req, res, next) => {
     req.portalTheme = groupe.theme_code || 'default';
     next();
   } catch (error) {
-    console.error('Erreur résolution portail:', error.message);
+    logger.error('Erreur résolution portail:', error.message);
     next('route');
   }
 };
@@ -426,7 +431,7 @@ app.get('/:slug/theme/*', async (req, res, next) => {
 
     res.status(404).json({ error: 'Fichier non trouve' });
   } catch (error) {
-    console.error('Erreur portal theme static:', error.message);
+    logger.error('Erreur portal theme static:', error.message);
     next('route');
   }
 });
@@ -471,9 +476,10 @@ const startServer = async () => {
     await sequelize.authenticate();
     logger.info('Database connection established successfully');
 
-    // Sync models with database (create tables if they don't exist)
-    await sequelize.sync({ alter: false });
-    logger.info('Database models synchronized');
+    // Note: Tables are managed via migrations (database/migrations/)
+    // We skip sequelize.sync() as it creates duplicate indexes
+    // See: npm run db:migrate for schema changes
+    logger.info('Database models loaded (sync disabled, using migrations)');
 
     // Initialize default modules (first install)
     try {
@@ -534,7 +540,7 @@ const startServer = async () => {
 ║  URL: ${process.env.APP_URL || `http://localhost:${PORT}`}
 ╚════════════════════════════════════════╝
       `;
-      console.log(startupMessage);
+      logger.info(startupMessage);
       logger.info('Server started successfully', {
         environment: process.env.NODE_ENV || 'development',
         port: PORT,
@@ -543,8 +549,8 @@ const startServer = async () => {
     });
   } catch (error) {
     const errorMessage = '✗ Failed to start server';
-    console.error(errorMessage);
-    console.error('Error:', error.message);
+    logger.error(errorMessage);
+    logger.error('Error:', error.message);
 
     logger.error('Server startup failed', {
       error: error.message,
@@ -553,7 +559,7 @@ const startServer = async () => {
     });
 
     if (error.original) {
-      console.error('Database error:', error.original.message);
+      logger.error('Database error:', error.original.message);
     }
     process.exit(1);
   }

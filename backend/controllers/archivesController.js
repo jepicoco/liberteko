@@ -1,5 +1,6 @@
 const { Utilisateur, UtilisateurArchive, ArchiveAccessLog, Emprunt, Cotisation, EmailLog, SmsLog, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
 
 // Helper pour logger les accès aux archives
 const logAccess = async (req, action, adherentArchiveId = null, details = null) => {
@@ -16,7 +17,7 @@ const logAccess = async (req, action, adherentArchiveId = null, details = null) 
       user_agent: req.get('User-Agent')?.substring(0, 500)
     });
   } catch (error) {
-    console.error('Erreur lors du log d\'accès:', error);
+    logger.error('Erreur lors du log d\'accès:', error);
   }
 };
 
@@ -73,7 +74,7 @@ const getArchives = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur getArchives:', error);
+    logger.error('Erreur getArchives:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -128,7 +129,7 @@ const getArchiveById = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur getArchiveById:', error);
+    logger.error('Erreur getArchiveById:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -225,7 +226,7 @@ const archiverAdherent = async (req, res) => {
     });
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur archiverAdherent:', error);
+    logger.error('Erreur archiverAdherent:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -324,7 +325,7 @@ const archiverInactifs = async (req, res) => {
     });
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur archiverInactifs:', error);
+    logger.error('Erreur archiverInactifs:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -386,7 +387,7 @@ const previewInactifs = async (req, res) => {
       count: aArchiver.length
     });
   } catch (error) {
-    console.error('Erreur previewInactifs:', error);
+    logger.error('Erreur previewInactifs:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -416,7 +417,7 @@ const anonymiserArchive = async (req, res) => {
       data: archive
     });
   } catch (error) {
-    console.error('Erreur anonymiserArchive:', error);
+    logger.error('Erreur anonymiserArchive:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -453,7 +454,7 @@ const anonymiserArchivesInactives = async (req, res) => {
       data: { count }
     });
   } catch (error) {
-    console.error('Erreur anonymiserArchivesInactives:', error);
+    logger.error('Erreur anonymiserArchivesInactives:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -481,7 +482,7 @@ const previewAnonymisation = async (req, res) => {
       count: archives.length
     });
   } catch (error) {
-    console.error('Erreur previewAnonymisation:', error);
+    logger.error('Erreur previewAnonymisation:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -512,7 +513,7 @@ const getArchivesStats = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur getArchivesStats:', error);
+    logger.error('Erreur getArchivesStats:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };
@@ -540,7 +541,7 @@ const getAccessLogs = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur getAccessLogs:', error);
+    logger.error('Erreur getAccessLogs:', error);
     res.status(500).json({ success: false, message: 'Erreur serveur' });
   }
 };

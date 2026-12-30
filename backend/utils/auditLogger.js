@@ -128,6 +128,28 @@ const configChanged = (data) => {
 };
 
 /**
+ * Changement de rôle ou de modules autorisés d'un utilisateur par un administrateur
+ * @param {Object} data - { adminId, adminEmail, targetUserId, targetEmail, ancienRole, nouveauRole, anciensModules, nouveauxModules, ip }
+ */
+const roleChanged = (data) => {
+  const { adminId, adminEmail, targetUserId, targetEmail, ancienRole, nouveauRole, anciensModules, nouveauxModules, ip } = data;
+
+  logger.info('[ROLE_CHANGED] User role or modules updated', {
+    tag: 'ROLE_CHANGED',
+    adminId,
+    adminEmail,
+    targetUserId,
+    targetEmail,
+    ancienRole,
+    nouveauRole,
+    anciensModules,
+    nouveauxModules,
+    ip,
+    action: 'role_changed'
+  });
+};
+
+/**
  * Log la création d'un emprunt
  * @param {Object} data - { empruntId, adherentId, itemType, itemId, userId }
  */
@@ -355,6 +377,7 @@ const remiseAnnulee = (data) => {
 };
 
 module.exports = {
+  roleChanged,
   login,
   logout,
   passwordReset,

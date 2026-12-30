@@ -13,8 +13,8 @@ const PII_FIELDS = [
   'date_naissance', 'photo', 'notes'
 ];
 
-// Roles disponibles
-const ROLES = ['benevole', 'agent', 'gestionnaire', 'comptable', 'administrateur'];
+// Roles disponibles (hors usager) : source unique dans constants/roles.js
+const { ROLES_STAFF: ROLES } = require('../constants/roles');
 
 // Configuration par defaut
 const DEFAULT_CHAMPS = {

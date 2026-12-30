@@ -25,11 +25,11 @@ describe('ComptabiliteService', () => {
     });
 
     it('devrait retourner le libellé correct pour OD (opérations diverses)', () => {
-      expect(ComptabiliteService.getJournalLibelle('OD')).toBe('Journal des opérations diverses');
+      expect(ComptabiliteService.getJournalLibelle('OD')).toBe('Journal des operations diverses');
     });
 
     it('devrait retourner le libellé correct pour AN (à-nouveaux)', () => {
-      expect(ComptabiliteService.getJournalLibelle('AN')).toBe('Journal des à-nouveaux');
+      expect(ComptabiliteService.getJournalLibelle('AN')).toBe('Journal des a-nouveaux');
     });
 
     it('devrait retourner un libellé par défaut pour un journal inconnu', () => {
@@ -71,7 +71,7 @@ describe('ComptabiliteService', () => {
       });
 
       it('devrait retourner Autres comptes débiteurs ou créditeurs pour 467', () => {
-        expect(ComptabiliteService.getCompteLibelle('467')).toBe('Autres comptes débiteurs ou créditeurs');
+        expect(ComptabiliteService.getCompteLibelle('467')).toBe('Autres comptes debiteurs ou crediteurs');
       });
     });
 
@@ -95,11 +95,11 @@ describe('ComptabiliteService', () => {
 
     describe('comptes de TVA', () => {
       it('devrait retourner TVA collectée pour 4457', () => {
-        expect(ComptabiliteService.getCompteLibelle('4457')).toBe('TVA collectée');
+        expect(ComptabiliteService.getCompteLibelle('4457')).toBe('TVA collectee');
       });
 
       it('devrait retourner TVA déductible pour 4456', () => {
-        expect(ComptabiliteService.getCompteLibelle('4456')).toBe('TVA déductible');
+        expect(ComptabiliteService.getCompteLibelle('4456')).toBe('TVA deductible');
       });
     });
 

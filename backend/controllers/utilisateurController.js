@@ -3,6 +3,8 @@ const { Op } = require('sequelize');
 const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
 const familleService = require('../services/familleService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Get all utilisateurs with optional filters
@@ -79,10 +81,10 @@ const getAllUtilisateurs = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get utilisateurs error:', error);
+    logger.error('Get utilisateurs error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -129,10 +131,10 @@ const getUtilisateurById = async (req, res) => {
       adherent: utilisateur
     });
   } catch (error) {
-    console.error('Get utilisateur error:', error);
+    logger.error('Get utilisateur error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -197,7 +199,7 @@ const createUtilisateur = async (req, res) => {
     try {
       await eventTriggerService.trigger('UTILISATEUR_CREATION', { utilisateur });
     } catch (eventError) {
-      console.error('Erreur declenchement evenement:', eventError);
+      logger.error('Erreur declenchement evenement:', eventError);
     }
 
     // Recharger avec les tags
@@ -218,7 +220,7 @@ const createUtilisateur = async (req, res) => {
       adherent: utilisateurWithTags
     });
   } catch (error) {
-    console.error('Create utilisateur error:', error);
+    logger.error('Create utilisateur error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -236,7 +238,7 @@ const createUtilisateur = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -320,7 +322,7 @@ const updateUtilisateur = async (req, res) => {
         await eventTriggerService.triggerAdherentUpdated(utilisateur);
       }
     } catch (eventError) {
-      console.error('Erreur declenchement evenement:', eventError);
+      logger.error('Erreur declenchement evenement:', eventError);
     }
 
     // Recharger avec les tags
@@ -341,7 +343,7 @@ const updateUtilisateur = async (req, res) => {
       adherent: utilisateurWithTags
     });
   } catch (error) {
-    console.error('Update utilisateur error:', error);
+    logger.error('Update utilisateur error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -352,7 +354,7 @@ const updateUtilisateur = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -465,7 +467,7 @@ const deleteUtilisateur = async (req, res) => {
           user_agent: req.get('User-Agent')?.substring(0, 500)
         });
       } catch (logError) {
-        console.error('Erreur log archive:', logError);
+        logger.error('Erreur log archive:', logError);
       }
     }
 
@@ -476,10 +478,10 @@ const deleteUtilisateur = async (req, res) => {
     });
   } catch (error) {
     await transaction.rollback();
-    console.error('Delete/Archive utilisateur error:', error);
+    logger.error('Delete/Archive utilisateur error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -540,10 +542,10 @@ const getUtilisateurStats = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get utilisateur stats error:', error);
+    logger.error('Get utilisateur stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -569,7 +571,7 @@ const sendEmail = async (req, res) => {
     const emailService = require('../services/emailService');
     const { TemplateMessage } = require('../models');
 
-    let emailData = {
+    const emailData = {
       to: utilisateur.email,
       utilisateurId: utilisateur.id
     };
@@ -626,10 +628,10 @@ const sendEmail = async (req, res) => {
       logId: result.logId
     });
   } catch (error) {
-    console.error('Send email error:', error);
+    logger.error('Send email error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -752,10 +754,10 @@ const sendSms = async (req, res) => {
       smsLogId: result.smsLogId
     });
   } catch (error) {
-    console.error('Send SMS error:', error);
+    logger.error('Send SMS error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -773,7 +775,7 @@ function replaceVariables(text, variables) {
 
 function normalizePhoneNumber(phone) {
   if (!phone) return null;
-  let cleaned = phone.replace(/[\s\-\.]/g, '');
+  const cleaned = phone.replace(/[\s\-.]/g, '');
   if (cleaned.startsWith('+')) return cleaned;
   if (cleaned.startsWith('0') && cleaned.length === 10) return '+33' + cleaned.substring(1);
   if (cleaned.startsWith('33') && cleaned.length === 11) return '+' + cleaned;
@@ -804,7 +806,7 @@ async function prepareAllVariables(utilisateur, additionalVariables = {}) {
       const empruntsVars = await eventTriggerService.prepareEmpruntsVariables(utilisateur.id);
       Object.assign(variables, empruntsVars);
     } catch (error) {
-      console.error('Erreur preparation variables emprunts:', error);
+      logger.error('Erreur preparation variables emprunts:', error);
       variables.jeux_en_cours = '';
       variables.jeux_en_cours_sms = '';
       variables.jeux_non_rendus = '';
@@ -830,7 +832,7 @@ const getFamille = async (req, res) => {
     const famille = await familleService.getFamille(id);
     res.json(famille);
   } catch (error) {
-    console.error('Erreur getFamille:', error);
+    logger.error('Erreur getFamille:', error);
     res.status(error.message.includes('non trouve') ? 404 : 500).json({
       message: error.message
     });
@@ -847,8 +849,8 @@ const getEnfants = async (req, res) => {
     const enfants = await familleService.getEnfants(id);
     res.json({ enfants });
   } catch (error) {
-    console.error('Erreur getEnfants:', error);
-    res.status(500).json({ message: error.message });
+    logger.error('Erreur getEnfants:', error);
+    res.status(500).json({ message: safeErrorMessage(error) });
   }
 };
 
@@ -872,7 +874,7 @@ const ajouterEnfant = async (req, res) => {
       enfant
     });
   } catch (error) {
-    console.error('Erreur ajouterEnfant:', error);
+    logger.error('Erreur ajouterEnfant:', error);
     res.status(error.message.includes('non trouve') ? 404 : 400).json({
       message: error.message
     });
@@ -893,7 +895,7 @@ const retirerEnfant = async (req, res) => {
       enfant
     });
   } catch (error) {
-    console.error('Erreur retirerEnfant:', error);
+    logger.error('Erreur retirerEnfant:', error);
     res.status(error.message.includes('non trouve') ? 404 : 400).json({
       message: error.message
     });
@@ -910,8 +912,8 @@ const calculerCoutFamille = async (req, res) => {
     const cout = await familleService.calculerCoutFamille(id);
     res.json(cout);
   } catch (error) {
-    console.error('Erreur calculerCoutFamille:', error);
-    res.status(500).json({ message: error.message });
+    logger.error('Erreur calculerCoutFamille:', error);
+    res.status(500).json({ message: safeErrorMessage(error) });
   }
 };
 
@@ -928,8 +930,8 @@ const rechercherDisponibles = async (req, res) => {
     );
     res.json({ utilisateurs });
   } catch (error) {
-    console.error('Erreur rechercherDisponibles:', error);
-    res.status(500).json({ message: error.message });
+    logger.error('Erreur rechercherDisponibles:', error);
+    res.status(500).json({ message: safeErrorMessage(error) });
   }
 };
 
@@ -944,8 +946,8 @@ const getTypesLiensFamille = async (req, res) => {
     const types = familleService.getTypesLiens();
     res.json(types);
   } catch (error) {
-    console.error('Erreur getTypesLiensFamille:', error);
-    res.status(500).json({ message: error.message });
+    logger.error('Erreur getTypesLiensFamille:', error);
+    res.status(500).json({ message: safeErrorMessage(error) });
   }
 };
 
@@ -959,8 +961,8 @@ const getFoyersUtilisateur = async (req, res) => {
     const foyers = await familleService.getFoyersUtilisateur(id);
     res.json({ foyers });
   } catch (error) {
-    console.error('Erreur getFoyersUtilisateur:', error);
-    res.status(500).json({ message: error.message });
+    logger.error('Erreur getFoyersUtilisateur:', error);
+    res.status(500).json({ message: safeErrorMessage(error) });
   }
 };
 
@@ -978,7 +980,7 @@ const creerFoyer = async (req, res) => {
     const foyer = await familleService.creerFoyer(parseInt(id), options);
     res.status(201).json(foyer);
   } catch (error) {
-    console.error('Erreur creerFoyer:', error);
+    logger.error('Erreur creerFoyer:', error);
     res.status(400).json({ message: error.message });
   }
 };
@@ -993,8 +995,8 @@ const getMembresFoyer = async (req, res) => {
     const membres = await familleService.getMembresFoyer(foyerId);
     res.json({ membres });
   } catch (error) {
-    console.error('Erreur getMembresFoyer:', error);
-    res.status(500).json({ message: error.message });
+    logger.error('Erreur getMembresFoyer:', error);
+    res.status(500).json({ message: safeErrorMessage(error) });
   }
 };
 
@@ -1013,7 +1015,7 @@ const ajouterMembreFoyer = async (req, res) => {
     );
     res.status(201).json(membre);
   } catch (error) {
-    console.error('Erreur ajouterMembreFoyer:', error);
+    logger.error('Erreur ajouterMembreFoyer:', error);
     res.status(400).json({ message: error.message });
   }
 };
@@ -1031,7 +1033,7 @@ const retirerMembreFoyer = async (req, res) => {
     );
     res.json({ success: true, message: 'Membre retiré du foyer' });
   } catch (error) {
-    console.error('Erreur retirerMembreFoyer:', error);
+    logger.error('Erreur retirerMembreFoyer:', error);
     res.status(400).json({ message: error.message });
   }
 };
@@ -1046,7 +1048,7 @@ const updateConfigGarde = async (req, res) => {
     const membre = await familleService.updateConfigGarde(parseInt(membreId), req.body);
     res.json(membre);
   } catch (error) {
-    console.error('Erreur updateConfigGarde:', error);
+    logger.error('Erreur updateConfigGarde:', error);
     res.status(400).json({ message: error.message });
   }
 };
@@ -1066,7 +1068,7 @@ const copierDonneesResponsable = async (req, res) => {
     );
     res.json(membre);
   } catch (error) {
-    console.error('Erreur copierDonneesResponsable:', error);
+    logger.error('Erreur copierDonneesResponsable:', error);
     res.status(400).json({ message: error.message });
   }
 };

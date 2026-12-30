@@ -13,6 +13,7 @@
  */
 
 const { GroupeFrontend, Structure } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Middleware principal de resolution du groupe frontend
@@ -97,7 +98,7 @@ const groupeFrontendContext = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('Erreur resolution groupe frontend:', error);
+    logger.error('Erreur resolution groupe frontend:', error);
     // En cas d'erreur, continuer sans contexte
     req.groupeFrontend = null;
     req.structures = [];

@@ -3,9 +3,15 @@ const {
   GenreLitteraire, FormatLivre, CollectionLivre, EmplacementLivre,
   Auteur, Editeur, Theme, Langue,
   LivreAuteur, LivreEditeur, LivreGenre, LivreTheme, LivreLangue,
-  RoleContributeurLivre
+  RoleContributeurLivre,
+  sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
+const { clampLimit } = require('../utils/pagination');
+const { withTransaction } = require('../utils/transaction');
+const { syncManyToMany, filterNumericIds } = require('../utils/relationsSync');
 
 // Configuration des includes pour les associations
 // Note: auteursRef inclut maintenant le champ 'role' de la table de jonction
@@ -64,8 +70,8 @@ const getAllLivres = async (req, res) => {
     // Configuration de la requête
     const queryOptions = {
       where,
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit: clampLimit(limit),
+      offset: parseInt(offset) || 0,
       order: [['titre', 'ASC']],
       distinct: true
     };
@@ -105,15 +111,15 @@ const getAllLivres = async (req, res) => {
       pagination: {
         total: count,
         page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(count / limit)
+        limit: clampLimit(limit),
+        totalPages: Math.ceil(count / clampLimit(limit))
       }
     });
   } catch (error) {
-    console.error('Get livres error:', error);
+    logger.error('Get livres error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -139,10 +145,10 @@ const getLivreById = async (req, res) => {
 
     res.json({ livre });
   } catch (error) {
-    console.error('Get livre error:', error);
+    logger.error('Get livre error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -151,50 +157,46 @@ const getLivreById = async (req, res) => {
  * Synchronise les relations many-to-many pour un livre
  * Gère aussi la création de nouveaux auteurs/éditeurs si {nouveau: 'nom'} est passé
  */
-async function syncLivreRelations(livre, data) {
-  // Genres littéraires
+/**
+ * Synchronise les relations many-to-many d'un livre (genres, thèmes, langues,
+ * contributeurs avec rôle, éditeurs). Les auteurs/éditeurs « nouveau » sont créés à la volée.
+ * @param {import('sequelize').Transaction} [transaction]
+ */
+async function syncLivreRelations(livre, data, transaction) {
   if (data.genre_ids !== undefined) {
-    await LivreGenre.destroy({ where: { livre_id: livre.id } });
-    if (data.genre_ids && data.genre_ids.length > 0) {
-      const validIds = data.genre_ids.filter(id => typeof id === 'number' && !isNaN(id));
-      if (validIds.length > 0) {
-        await LivreGenre.bulkCreate(
-          validIds.map(id => ({ livre_id: livre.id, genre_id: id }))
-        );
-      }
-    }
+    await syncManyToMany(LivreGenre, {
+      ownerField: 'livre_id',
+      ownerId: livre.id,
+      targetField: 'genre_id',
+      ids: filterNumericIds(data.genre_ids),
+      transaction
+    });
   }
 
-  // Thèmes
   if (data.theme_ids !== undefined) {
-    await LivreTheme.destroy({ where: { livre_id: livre.id } });
-    if (data.theme_ids && data.theme_ids.length > 0) {
-      const validIds = data.theme_ids.filter(id => typeof id === 'number' && !isNaN(id));
-      if (validIds.length > 0) {
-        await LivreTheme.bulkCreate(
-          validIds.map(id => ({ livre_id: livre.id, theme_id: id }))
-        );
-      }
-    }
+    await syncManyToMany(LivreTheme, {
+      ownerField: 'livre_id',
+      ownerId: livre.id,
+      targetField: 'theme_id',
+      ids: filterNumericIds(data.theme_ids),
+      transaction
+    });
   }
 
-  // Langues
   if (data.langue_ids !== undefined) {
-    await LivreLangue.destroy({ where: { livre_id: livre.id } });
-    if (data.langue_ids && data.langue_ids.length > 0) {
-      const validIds = data.langue_ids.filter(id => typeof id === 'number' && !isNaN(id));
-      if (validIds.length > 0) {
-        await LivreLangue.bulkCreate(
-          validIds.map(id => ({ livre_id: livre.id, langue_id: id }))
-        );
-      }
-    }
+    await syncManyToMany(LivreLangue, {
+      ownerField: 'livre_id',
+      ownerId: livre.id,
+      targetField: 'langue_id',
+      ids: filterNumericIds(data.langue_ids),
+      transaction
+    });
   }
 
   // Contributeurs avec rôles (nouveau format)
   // Format attendu: [{auteur_id: 1, role: 'auteur'}, {nouveau: 'Nom', role: 'scenariste'}]
   if (data.contributeurs !== undefined) {
-    await LivreAuteur.destroy({ where: { livre_id: livre.id } });
+    await LivreAuteur.destroy({ where: { livre_id: livre.id }, transaction });
     if (data.contributeurs && data.contributeurs.length > 0) {
       const records = [];
       for (const item of data.contributeurs) {
@@ -205,7 +207,8 @@ async function syncLivreRelations(livre, data) {
           // Créer un nouvel auteur
           const [auteur] = await Auteur.findOrCreate({
             where: { nom: item.nouveau },
-            defaults: { nom: item.nouveau }
+            defaults: { nom: item.nouveau },
+            transaction
           });
           auteurId = auteur.id;
         }
@@ -215,13 +218,13 @@ async function syncLivreRelations(livre, data) {
         }
       }
       if (records.length > 0) {
-        await LivreAuteur.bulkCreate(records, { ignoreDuplicates: true });
+        await LivreAuteur.bulkCreate(records, { ignoreDuplicates: true, transaction });
       }
     }
   }
   // Rétrocompatibilité: ancien format auteur_ids (sans rôle, défaut = 'auteur')
   else if (data.auteur_ids !== undefined) {
-    await LivreAuteur.destroy({ where: { livre_id: livre.id } });
+    await LivreAuteur.destroy({ where: { livre_id: livre.id }, transaction });
     if (data.auteur_ids && data.auteur_ids.length > 0) {
       const records = [];
       for (const item of data.auteur_ids) {
@@ -231,20 +234,21 @@ async function syncLivreRelations(livre, data) {
           // Créer un nouvel auteur
           const [auteur] = await Auteur.findOrCreate({
             where: { nom: item.nouveau },
-            defaults: { nom: item.nouveau }
+            defaults: { nom: item.nouveau },
+            transaction
           });
           records.push({ livre_id: livre.id, auteur_id: auteur.id, role: 'auteur' });
         }
       }
       if (records.length > 0) {
-        await LivreAuteur.bulkCreate(records, { ignoreDuplicates: true });
+        await LivreAuteur.bulkCreate(records, { ignoreDuplicates: true, transaction });
       }
     }
   }
 
   // Éditeurs (peut contenir des IDs ou {nouveau: 'nom'})
   if (data.editeur_ids !== undefined) {
-    await LivreEditeur.destroy({ where: { livre_id: livre.id } });
+    await LivreEditeur.destroy({ where: { livre_id: livre.id }, transaction });
     if (data.editeur_ids && data.editeur_ids.length > 0) {
       const editeurIds = [];
       for (const item of data.editeur_ids) {
@@ -254,14 +258,16 @@ async function syncLivreRelations(livre, data) {
           // Créer un nouvel éditeur
           const [editeur] = await Editeur.findOrCreate({
             where: { nom: item.nouveau },
-            defaults: { nom: item.nouveau }
+            defaults: { nom: item.nouveau },
+            transaction
           });
           editeurIds.push(editeur.id);
         }
       }
       if (editeurIds.length > 0) {
         await LivreEditeur.bulkCreate(
-          editeurIds.map(id => ({ livre_id: livre.id, editeur_id: id }))
+          editeurIds.map(id => ({ livre_id: livre.id, editeur_id: id })),
+          { transaction }
         );
       }
     }
@@ -323,16 +329,21 @@ const createLivre = async (req, res) => {
       createData.code_barre = code_ean;
     }
 
-    const livre = await Livre.create(createData);
+    // Création + relations dans une même transaction (tout ou rien)
+    const livre = await withTransaction(sequelize, async (transaction) => {
+      const nouveauLivre = await Livre.create(createData, { transaction });
 
-    // Synchroniser les relations many-to-many (accepte les deux formats de noms)
-    await syncLivreRelations(livre, {
-      genre_ids: genre_ids || genres,
-      theme_ids: theme_ids || themes,
-      langue_ids: langue_ids || langues,
-      contributeurs,
-      auteur_ids: auteur_ids || auteurs,
-      editeur_ids: editeur_ids || editeurs
+      // Synchroniser les relations many-to-many (accepte les deux formats de noms)
+      await syncLivreRelations(nouveauLivre, {
+        genre_ids: genre_ids || genres,
+        theme_ids: theme_ids || themes,
+        langue_ids: langue_ids || langues,
+        contributeurs,
+        auteur_ids: auteur_ids || auteurs,
+        editeur_ids: editeur_ids || editeurs
+      }, transaction);
+
+      return nouveauLivre;
     });
 
     // Recharger avec les associations
@@ -343,7 +354,7 @@ const createLivre = async (req, res) => {
       livre: livreComplet
     });
   } catch (error) {
-    console.error('Create livre error:', error);
+    logger.error('Create livre error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -361,7 +372,7 @@ const createLivre = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -417,16 +428,19 @@ const updateLivre = async (req, res) => {
     if (code_ean) livre.code_barre = code_ean;
     if (valeur_achat !== undefined) livre.prix_achat = valeur_achat;
 
-    await livre.save();
+    // Sauvegarde + relations dans une même transaction (tout ou rien)
+    await withTransaction(sequelize, async (transaction) => {
+      await livre.save({ transaction });
 
-    // Synchroniser les relations many-to-many (accepte les deux formats)
-    await syncLivreRelations(livre, {
-      genre_ids: genre_ids || genres,
-      theme_ids: theme_ids || themes,
-      langue_ids: langue_ids || langues,
-      contributeurs,
-      auteur_ids: auteur_ids || auteurs,
-      editeur_ids: editeur_ids || editeurs
+      // Synchroniser les relations many-to-many (accepte les deux formats)
+      await syncLivreRelations(livre, {
+        genre_ids: genre_ids || genres,
+        theme_ids: theme_ids || themes,
+        langue_ids: langue_ids || langues,
+        contributeurs,
+        auteur_ids: auteur_ids || auteurs,
+        editeur_ids: editeur_ids || editeurs
+      }, transaction);
     });
 
     // Recharger avec les associations
@@ -437,7 +451,7 @@ const updateLivre = async (req, res) => {
       livre: livreComplet
     });
   } catch (error) {
-    console.error('Update livre error:', error);
+    logger.error('Update livre error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -455,7 +469,7 @@ const updateLivre = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -498,10 +512,10 @@ const deleteLivre = async (req, res) => {
       message: 'Livre deleted successfully'
     });
   } catch (error) {
-    console.error('Delete livre error:', error);
+    logger.error('Delete livre error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -519,10 +533,10 @@ const getGenres = async (req, res) => {
 
     res.json({ genres });
   } catch (error) {
-    console.error('Get genres error:', error);
+    logger.error('Get genres error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -540,10 +554,10 @@ const getFormats = async (req, res) => {
 
     res.json({ formats });
   } catch (error) {
-    console.error('Get formats error:', error);
+    logger.error('Get formats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -562,10 +576,10 @@ const getCollections = async (req, res) => {
 
     res.json({ collections });
   } catch (error) {
-    console.error('Get collections error:', error);
+    logger.error('Get collections error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -583,10 +597,10 @@ const getEmplacements = async (req, res) => {
 
     res.json({ emplacements });
   } catch (error) {
-    console.error('Get emplacements error:', error);
+    logger.error('Get emplacements error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -620,10 +634,10 @@ const getStats = async (req, res) => {
       emplacements
     });
   } catch (error) {
-    console.error('Get stats error:', error);
+    logger.error('Get stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -641,7 +655,7 @@ const getRolesContributeurs = async (req, res) => {
 
     res.json({ roles });
   } catch (error) {
-    console.error('Get roles contributeurs error:', error);
+    logger.error('Get roles contributeurs error:', error);
     // Fallback si la table n'existe pas encore
     res.json({
       roles: [

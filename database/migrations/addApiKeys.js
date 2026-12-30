@@ -19,7 +19,7 @@ module.exports = {
       CREATE TABLE api_keys (
         id INT AUTO_INCREMENT PRIMARY KEY,
         nom VARCHAR(100) NOT NULL COMMENT 'Nom descriptif de la cle',
-        description TEXT NULL COMMENT 'Description de l\'usage prevu',
+        description TEXT NULL COMMENT 'Description de l''usage prevu',
         key_hash VARCHAR(64) NOT NULL COMMENT 'Hash SHA-256 de la cle API',
         key_prefix VARCHAR(12) NOT NULL COMMENT 'Prefixe de la cle pour identification',
         permissions JSON NOT NULL COMMENT 'Liste des permissions accordees',
@@ -30,7 +30,7 @@ module.exports = {
         date_reset_compteur DATETIME NULL COMMENT 'Date du prochain reset',
         ip_autorisees JSON NULL COMMENT 'Liste des IPs autorisees',
         actif TINYINT(1) DEFAULT 1 COMMENT 'Cle active',
-        date_expiration DATETIME NULL COMMENT 'Date d\'expiration',
+        date_expiration DATETIME NULL COMMENT 'Date d''expiration',
         total_requetes INT DEFAULT 0 COMMENT 'Total des requetes',
         derniere_utilisation DATETIME NULL COMMENT 'Derniere utilisation',
         derniere_ip VARCHAR(45) NULL COMMENT 'Derniere IP',

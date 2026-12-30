@@ -3,6 +3,8 @@
  */
 
 const EnrichissementService = require('../services/enrichissementService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Lance un batch d'enrichissement
@@ -22,8 +24,8 @@ exports.lancerBatch = async (req, res) => {
     const result = await EnrichissementService.lancerBatch(options);
     res.json(result);
   } catch (error) {
-    console.error('Erreur lancement batch:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur lancement batch:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -45,8 +47,8 @@ exports.dryRun = async (req, res) => {
     const result = await EnrichissementService.dryRun(options);
     res.json(result);
   } catch (error) {
-    console.error('Erreur dry run:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur dry run:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -83,7 +85,7 @@ exports.streamBatch = async (req, res) => {
     res.write('data: {"type":"end"}\n\n');
     res.end();
   } catch (error) {
-    console.error('Erreur streaming batch:', error);
+    logger.error('Erreur streaming batch:', error);
     res.write(`data: ${JSON.stringify({ type: 'error', message: error.message })}\n\n`);
     res.end();
   }
@@ -98,8 +100,8 @@ exports.getStatsBatch = async (req, res) => {
     const stats = await EnrichissementService.getStatsBatch(req.params.batchId);
     res.json(stats);
   } catch (error) {
-    console.error('Erreur stats batch:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur stats batch:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -113,8 +115,8 @@ exports.getBatchsRecents = async (req, res) => {
     const batches = await EnrichissementService.getBatchsRecents(limit);
     res.json(batches);
   } catch (error) {
-    console.error('Erreur listing batches:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur listing batches:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -133,8 +135,8 @@ exports.getEnAttenteValidation = async (req, res) => {
     const items = await EnrichissementService.getEnAttenteValidation(options);
     res.json(items);
   } catch (error) {
-    console.error('Erreur listing validation:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur listing validation:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -147,7 +149,7 @@ exports.getItemValidation = async (req, res) => {
     const item = await EnrichissementService.getItemValidation(req.params.id);
     res.json(item);
   } catch (error) {
-    console.error('Erreur detail item:', error);
+    logger.error('Erreur detail item:', error);
     res.status(404).json({ error: error.message });
   }
 };
@@ -162,7 +164,7 @@ exports.validerItem = async (req, res) => {
     const item = await EnrichissementService.validerItem(req.params.id, userId);
     res.json(item);
   } catch (error) {
-    console.error('Erreur validation item:', error);
+    logger.error('Erreur validation item:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -177,7 +179,7 @@ exports.rejeterItem = async (req, res) => {
     const item = await EnrichissementService.rejeterItem(req.params.id, userId);
     res.json(item);
   } catch (error) {
-    console.error('Erreur rejet item:', error);
+    logger.error('Erreur rejet item:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -192,7 +194,7 @@ exports.validerBatch = async (req, res) => {
     const result = await EnrichissementService.validerBatch(req.params.batchId, userId);
     res.json(result);
   } catch (error) {
-    console.error('Erreur validation batch:', error);
+    logger.error('Erreur validation batch:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -212,7 +214,7 @@ exports.modifierProposition = async (req, res) => {
     const item = await EnrichissementService.modifierProposition(req.params.id, thematiques);
     res.json(item);
   } catch (error) {
-    console.error('Erreur modification proposition:', error);
+    logger.error('Erreur modification proposition:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -235,7 +237,7 @@ exports.enrichirArticle = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur enrichissement article:', error);
+    logger.error('Erreur enrichissement article:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -249,7 +251,7 @@ exports.annulerBatch = async (req, res) => {
     const result = await EnrichissementService.annulerBatch(req.params.batchId);
     res.json(result);
   } catch (error) {
-    console.error('Erreur annulation batch:', error);
+    logger.error('Erreur annulation batch:', error);
     res.status(400).json({ error: error.message });
   }
 };
@@ -263,8 +265,8 @@ exports.getActiveBatches = async (req, res) => {
     const batches = EnrichissementService.getActiveBatches();
     res.json(batches);
   } catch (error) {
-    console.error('Erreur listing batches actifs:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur listing batches actifs:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -296,7 +298,7 @@ exports.getArticlesAEnrichir = async (req, res) => {
       parType: grouped
     });
   } catch (error) {
-    console.error('Erreur listing articles:', error);
-    res.status(500).json({ error: error.message });
+    logger.error('Erreur listing articles:', error);
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };

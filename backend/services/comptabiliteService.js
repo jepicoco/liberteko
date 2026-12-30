@@ -8,6 +8,7 @@ const {
   ParametrageComptableOperation,
   CompteEncaissementModePaiement
 } = require('../models');
+const logger = require('../utils/logger');
 const { sequelize } = require('../models');
 
 /**
@@ -39,7 +40,8 @@ class ComptabiliteService {
         return journal.libelle;
       }
     } catch (e) {
-      // Fallback si table non disponible
+      // Table de parametrage absente ou indisponible : on retombe sur les libelles par defaut
+      logger.debug('Parametrage comptable indisponible, fallback sur les libelles par defaut:', e.message);
     }
 
     // Fallback sur valeurs par defaut
@@ -83,7 +85,8 @@ class ComptabiliteService {
         return compte.libelle;
       }
     } catch (e) {
-      // Fallback si table non disponible
+      // Table de parametrage absente ou indisponible : on retombe sur les libelles par defaut
+      logger.debug('Parametrage comptable indisponible, fallback sur les libelles par defaut:', e.message);
     }
 
     // Fallback sur valeurs par defaut

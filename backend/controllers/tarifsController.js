@@ -1,4 +1,6 @@
 const { TarifCotisation, Cotisation, sequelize } = require('../models');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer tous les tarifs avec le compteur de cotisations
@@ -46,10 +48,10 @@ exports.getAllTarifs = async (req, res) => {
 
     res.json(tarifsFormatted);
   } catch (error) {
-    console.error('Erreur lors de la récupération des tarifs:', error);
+    logger.error('Erreur lors de la récupération des tarifs:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des tarifs',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -71,10 +73,10 @@ exports.getTarifById = async (req, res) => {
 
     res.json(tarif);
   } catch (error) {
-    console.error('Erreur lors de la récupération du tarif:', error);
+    logger.error('Erreur lors de la récupération du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération du tarif',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -143,10 +145,10 @@ exports.createTarif = async (req, res) => {
 
     res.status(201).json(tarif);
   } catch (error) {
-    console.error('Erreur lors de la création du tarif:', error);
+    logger.error('Erreur lors de la création du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la création du tarif',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -221,10 +223,10 @@ exports.updateTarif = async (req, res) => {
 
     res.json(tarif);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour du tarif:', error);
+    logger.error('Erreur lors de la mise à jour du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour du tarif',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -264,10 +266,10 @@ exports.deleteTarif = async (req, res) => {
       message: 'Tarif supprimé avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression du tarif:', error);
+    logger.error('Erreur lors de la suppression du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression du tarif',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -310,10 +312,10 @@ exports.duplicateTarif = async (req, res) => {
 
     res.status(201).json(tarifDuplique);
   } catch (error) {
-    console.error('Erreur lors de la duplication du tarif:', error);
+    logger.error('Erreur lors de la duplication du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors de la duplication du tarif',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -347,10 +349,10 @@ exports.setAsDefault = async (req, res) => {
       tarif
     });
   } catch (error) {
-    console.error('Erreur lors de la définition du tarif par défaut:', error);
+    logger.error('Erreur lors de la définition du tarif par défaut:', error);
     res.status(500).json({
       error: 'Erreur lors de la définition du tarif par défaut',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -380,10 +382,10 @@ exports.reorderTarifs = async (req, res) => {
       message: 'Ordre des tarifs mis à jour avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la réorganisation des tarifs:', error);
+    logger.error('Erreur lors de la réorganisation des tarifs:', error);
     res.status(500).json({
       error: 'Erreur lors de la réorganisation des tarifs',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -412,10 +414,10 @@ exports.toggleActif = async (req, res) => {
       tarif
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut du tarif:', error);
+    logger.error('Erreur lors du changement de statut du tarif:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut du tarif',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };

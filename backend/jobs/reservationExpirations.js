@@ -12,6 +12,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 const { Op } = require('sequelize');
 const { Reservation, Utilisateur, Jeu, Livre, Film, Disque, ParametresFront, sequelize } = require('../models');
 const eventTriggerService = require('../services/eventTriggerService');
+const logger = require('../utils/logger');
 
 class ReservationExpirationsJob {
 
@@ -22,7 +23,7 @@ class ReservationExpirationsJob {
    * - Envoie notification d'annulation a l'usager
    */
   async processExpiredReservations() {
-    console.log('[ReservationExpirations] Traitement des reservations expirees...');
+    logger.info('[ReservationExpirations] Traitement des reservations expirees...');
 
     const maintenant = new Date();
     let processedCount = 0;
@@ -46,7 +47,7 @@ class ReservationExpirationsJob {
         ]
       });
 
-      console.log(`[ReservationExpirations] ${reservationsExpirees.length} reservation(s) expiree(s) trouvee(s)`);
+      logger.info(`[ReservationExpirations] ${reservationsExpirees.length} reservation(s) expiree(s) trouvee(s)`);
 
       for (const reservation of reservationsExpirees) {
         const transaction = await sequelize.transaction();
@@ -118,13 +119,13 @@ class ReservationExpirationsJob {
               );
             }
 
-            console.log(`[ReservationExpirations] Reservation ${reservation.id} expiree, prochaine: ${prochaineReservation.id}`);
+            logger.info(`[ReservationExpirations] Reservation ${reservation.id} expiree, prochaine: ${prochaineReservation.id}`);
           } else {
             // Pas de suivant - remettre l'article en disponible
             if (lockedArticle) {
               await lockedArticle.update({ statut: 'disponible' }, { transaction });
             }
-            console.log(`[ReservationExpirations] Reservation ${reservation.id} expiree, article remis en disponible`);
+            logger.info(`[ReservationExpirations] Reservation ${reservation.id} expiree, article remis en disponible`);
           }
 
           // Notifier l'usager de l'expiration
@@ -142,16 +143,16 @@ class ReservationExpirationsJob {
 
         } catch (error) {
           await transaction.rollback();
-          console.error(`[ReservationExpirations] Erreur traitement reservation ${reservation.id}:`, error);
+          logger.error(`[ReservationExpirations] Erreur traitement reservation ${reservation.id}:`, error);
           errorCount++;
         }
       }
 
-      console.log(`[ReservationExpirations] Termine: ${processedCount} traitees, ${errorCount} erreurs`);
+      logger.info(`[ReservationExpirations] Termine: ${processedCount} traitees, ${errorCount} erreurs`);
       return { processed: processedCount, errors: errorCount };
 
     } catch (error) {
-      console.error('[ReservationExpirations] Erreur globale:', error);
+      logger.error('[ReservationExpirations] Erreur globale:', error);
       throw error;
     }
   }
@@ -183,7 +184,7 @@ class ReservationExpirationsJob {
    * Ne supprime pas, mais archive en mettant un flag ou en deplacant
    */
   async cleanupOldReservations() {
-    console.log('[ReservationExpirations] Nettoyage des anciennes reservations...');
+    logger.info('[ReservationExpirations] Nettoyage des anciennes reservations...');
 
     const dateLimite = new Date();
     dateLimite.setDate(dateLimite.getDate() - 90);
@@ -201,14 +202,14 @@ class ReservationExpirationsJob {
         }
       });
 
-      console.log(`[ReservationExpirations] ${count} reservation(s) de plus de 90 jours (non supprimees)`);
+      logger.info(`[ReservationExpirations] ${count} reservation(s) de plus de 90 jours (non supprimees)`);
 
       // Pour l'instant on ne supprime pas, on log juste
       // Plus tard on pourrait implementer un archivage
 
       return { count };
     } catch (error) {
-      console.error('[ReservationExpirations] Erreur nettoyage:', error);
+      logger.error('[ReservationExpirations] Erreur nettoyage:', error);
       throw error;
     }
   }
@@ -217,10 +218,10 @@ class ReservationExpirationsJob {
    * Execute toutes les taches du job
    */
   async runAll() {
-    console.log('='.repeat(60));
-    console.log('[ReservationExpirations] Demarrage du job');
-    console.log('Date:', new Date().toLocaleString('fr-FR'));
-    console.log('='.repeat(60));
+    logger.info('='.repeat(60));
+    logger.info('[ReservationExpirations] Demarrage du job');
+    logger.info('Date:', new Date().toLocaleString('fr-FR'));
+    logger.info('='.repeat(60));
 
     const results = {
       expirations: null,
@@ -231,13 +232,13 @@ class ReservationExpirationsJob {
       results.expirations = await this.processExpiredReservations();
       results.cleanup = await this.cleanupOldReservations();
 
-      console.log('='.repeat(60));
-      console.log('[ReservationExpirations] Job termine avec succes');
-      console.log('='.repeat(60));
+      logger.info('='.repeat(60));
+      logger.info('[ReservationExpirations] Job termine avec succes');
+      logger.info('='.repeat(60));
 
       return results;
     } catch (error) {
-      console.error('[ReservationExpirations] Erreur lors de l\'execution du job:', error);
+      logger.error('[ReservationExpirations] Erreur lors de l\'execution du job:', error);
       throw error;
     }
   }
@@ -249,14 +250,14 @@ if (require.main === module) {
 
   job.runAll()
     .then(results => {
-      console.log('\nResultats:', JSON.stringify(results, null, 2));
+      logger.info('\nResultats:', JSON.stringify(results, null, 2));
       return sequelize.close();
     })
     .then(() => {
       process.exit(0);
     })
     .catch(error => {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       sequelize.close().finally(() => process.exit(1));
     });
 }

@@ -5,6 +5,7 @@
 
 const axios = require('axios');
 const crypto = require('crypto');
+const logger = require('./logger');
 
 // URLs par défaut des fournisseurs
 const DEFAULT_API_URLS = {
@@ -19,7 +20,7 @@ const ENCRYPTION_ALGORITHM = 'aes-256-cbc';
 const ENCRYPTION_KEY = Buffer.from(process.env.EMAIL_ENCRYPTION_KEY || '', 'hex');
 
 if (ENCRYPTION_KEY.length !== 32) {
-  console.warn('EMAIL_ENCRYPTION_KEY must be 32 bytes (64 hex chars). SMS service may not work properly.');
+  logger.warn('EMAIL_ENCRYPTION_KEY must be 32 bytes (64 hex chars). SMS service may not work properly.');
 }
 
 /**
@@ -37,7 +38,7 @@ function encryptToken(token) {
     encrypted += cipher.final('hex');
     return iv.toString('hex') + ':' + encrypted;
   } catch (error) {
-    console.error('Erreur lors du chiffrement:', error);
+    logger.error('Erreur lors du chiffrement:', error);
     throw new Error('Erreur de chiffrement du token');
   }
 }
@@ -63,7 +64,7 @@ function decryptToken(encrypted) {
     decrypted += decipher.final('utf8');
     return decrypted;
   } catch (error) {
-    console.error('Erreur lors du déchiffrement:', error);
+    logger.error('Erreur lors du déchiffrement:', error);
     throw new Error('Erreur de déchiffrement du token');
   }
 }
@@ -122,7 +123,7 @@ function createClient(configuration) {
       timeout: 30000
     });
   } catch (error) {
-    console.error('Erreur lors de la création du client SMS:', error);
+    logger.error('Erreur lors de la création du client SMS:', error);
     throw new Error('Impossible de créer le client SMS');
   }
 }
@@ -137,7 +138,7 @@ async function createSmsLog(logData) {
     const { SmsLog } = require('../models');
     return await SmsLog.create(logData);
   } catch (error) {
-    console.error('Erreur lors de la création du log SMS:', error);
+    logger.error('Erreur lors de la création du log SMS:', error);
     return null;
   }
 }
@@ -187,7 +188,7 @@ async function testConfiguration(configuration) {
       apiUrl: baseURL
     };
   } catch (error) {
-    console.error('Erreur lors du test de connexion SMS:', error);
+    logger.error('Erreur lors du test de connexion SMS:', error);
 
     let message = `Erreur de connexion à l'API ${configuration.provider}`;
     if (error.response) {
@@ -235,7 +236,7 @@ async function getCredits(configuration) {
         return { credits: 0 };
     }
   } catch (error) {
-    console.error('Erreur lors de la récupération des crédits:', error);
+    logger.error('Erreur lors de la récupération des crédits:', error);
     throw new Error('Impossible de récupérer les crédits');
   }
 }
@@ -345,7 +346,7 @@ async function isModuleActive() {
     return await ModuleActif.isActif('communications');
   } catch (error) {
     // En cas d'erreur (table non créée), considérer comme actif (fail-safe)
-    console.warn('Impossible de vérifier le module communications:', error.message);
+    logger.warn('Impossible de vérifier le module communications:', error.message);
     return true;
   }
 }
@@ -419,8 +420,8 @@ async function sendSMS(configurationId, options) {
     const client = createClient(configuration);
 
     // Log pour debug
-    console.log(`[SMS] Envoi via ${configuration.provider} à ${options.to}`);
-    console.log(`[SMS] URL: ${getApiUrl(configuration)}`);
+    logger.info(`[SMS] Envoi via ${configuration.provider} à ${options.to}`);
+    logger.info(`[SMS] URL: ${getApiUrl(configuration)}`);
 
     // Envoyer le SMS selon le provider
     let response;
@@ -438,7 +439,7 @@ async function sendSMS(configurationId, options) {
         response = await sendViaGeneric(client, configuration, options);
     }
 
-    console.log(`[SMS] Réponse:`, JSON.stringify(response.data));
+    logger.info(`[SMS] Réponse:`, JSON.stringify(response.data));
 
     // Vérifier le succès pour SMSFactor
     if (configuration.provider === 'smsfactor') {
@@ -490,10 +491,10 @@ async function sendSMS(configurationId, options) {
     try {
       await configuration.actualiserCredits();
     } catch (creditsError) {
-      console.warn('[SMS] Impossible d\'actualiser les crédits:', creditsError.message);
+      logger.warn('[SMS] Impossible d\'actualiser les crédits:', creditsError.message);
     }
 
-    console.log(`[SMS] Envoyé avec succès. Ticket: ${messageId}`);
+    logger.info(`[SMS] Envoyé avec succès. Ticket: ${messageId}`);
 
     return {
       success: true,
@@ -503,7 +504,7 @@ async function sendSMS(configurationId, options) {
     };
 
   } catch (error) {
-    console.error('[SMS] Erreur lors de l\'envoi:', error);
+    logger.error('[SMS] Erreur lors de l\'envoi:', error);
 
     let errorMessage = error.message;
     let errorCode = null;
@@ -567,7 +568,7 @@ async function sendSMSFromTemplate(configurationId, templateCode, numeroDestinat
       structure_id: data.structure_id
     });
   } catch (error) {
-    console.error('[SMS] Erreur lors de l\'envoi depuis template:', error);
+    logger.error('[SMS] Erreur lors de l\'envoi depuis template:', error);
     return {
       success: false,
       error: error.message

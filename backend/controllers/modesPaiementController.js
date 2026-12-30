@@ -1,4 +1,6 @@
-const { ModePaiement } = require('../models');
+const { ModePaiement, ReglementFacture, CompteEncaissementModePaiement } = require('../models');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer tous les modes de paiement
@@ -7,7 +9,7 @@ exports.getAllModes = async (req, res) => {
   try {
     const { actif } = req.query;
 
-    let where = {};
+    const where = {};
 
     if (actif !== undefined) {
       where.actif = actif === 'true';
@@ -20,10 +22,10 @@ exports.getAllModes = async (req, res) => {
 
     res.json(modes);
   } catch (error) {
-    console.error('Erreur lors de la récupération des modes de paiement:', error);
+    logger.error('Erreur lors de la récupération des modes de paiement:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des modes de paiement',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -45,10 +47,10 @@ exports.getModeById = async (req, res) => {
 
     res.json(mode);
   } catch (error) {
-    console.error('Erreur lors de la récupération du mode de paiement:', error);
+    logger.error('Erreur lors de la récupération du mode de paiement:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération du mode de paiement',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -99,10 +101,10 @@ exports.createMode = async (req, res) => {
 
     res.status(201).json(mode);
   } catch (error) {
-    console.error('Erreur lors de la création du mode de paiement:', error);
+    logger.error('Erreur lors de la création du mode de paiement:', error);
     res.status(500).json({
       error: 'Erreur lors de la création du mode de paiement',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -128,10 +130,10 @@ exports.updateMode = async (req, res) => {
 
     res.json(mode);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour du mode de paiement:', error);
+    logger.error('Erreur lors de la mise à jour du mode de paiement:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour du mode de paiement',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -152,8 +154,18 @@ exports.deleteMode = async (req, res) => {
       });
     }
 
-    // TODO: Vérifier si le mode est utilisé dans des cotisations/emprunts
-    // Si oui, empêcher la suppression ou proposer de désactiver
+    // Un mode référencé par des règlements de factures ne peut pas être supprimé (historique comptable)
+    const nbReglements = await ReglementFacture.count({ where: { mode_paiement_id: id } });
+    if (nbReglements > 0) {
+      return res.status(400).json({
+        error: 'Mode de paiement utilisé',
+        message: `Ce mode de paiement est utilisé par ${nbReglements} règlement(s). Désactivez-le plutôt que de le supprimer.`,
+        usages: { reglements: nbReglements }
+      });
+    }
+
+    // Les liaisons de configuration (comptes d'encaissement) sont retirées avec le mode
+    await CompteEncaissementModePaiement.destroy({ where: { mode_paiement_id: id } });
 
     await mode.destroy();
 
@@ -161,10 +173,10 @@ exports.deleteMode = async (req, res) => {
       message: 'Mode de paiement supprimé avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression du mode de paiement:', error);
+    logger.error('Erreur lors de la suppression du mode de paiement:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression du mode de paiement',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -205,10 +217,10 @@ exports.reorderModes = async (req, res) => {
       modes
     });
   } catch (error) {
-    console.error('Erreur lors de la réorganisation des modes de paiement:', error);
+    logger.error('Erreur lors de la réorganisation des modes de paiement:', error);
     res.status(500).json({
       error: 'Erreur lors de la réorganisation des modes de paiement',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -236,10 +248,10 @@ exports.toggleActif = async (req, res) => {
       mode
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut:', error);
+    logger.error('Erreur lors du changement de statut:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

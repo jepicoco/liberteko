@@ -2,6 +2,7 @@ const { EventTrigger, TemplateMessage, ConfigurationSMS, Emprunt, Jeu, Utilisate
 const emailService = require('./emailService');
 const smsService = require('../utils/smsService');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
 
 /**
  * Service de gestion des déclencheurs d'événements
@@ -42,7 +43,7 @@ class EventTriggerService {
           await this.sendEmail(trigger, data, options);
           results.emailSent = true;
         } catch (error) {
-          console.error(`Erreur email '${eventCode}':`, error.message);
+          logger.error(`Erreur email '${eventCode}':`, error.message);
           results.errors.push({ type: 'email', message: error.message });
         }
       }
@@ -53,7 +54,7 @@ class EventTriggerService {
           await this.sendSMS(trigger, data, options);
           results.smsSent = true;
         } catch (error) {
-          console.error(`Erreur SMS '${eventCode}':`, error.message);
+          logger.error(`Erreur SMS '${eventCode}':`, error.message);
           results.errors.push({ type: 'sms', message: error.message });
         }
       }
@@ -63,7 +64,7 @@ class EventTriggerService {
         ...results
       };
     } catch (error) {
-      console.error(`Erreur trigger '${eventCode}':`, error.message);
+      logger.error(`Erreur trigger '${eventCode}':`, error.message);
       return {
         success: false,
         reason: 'trigger_error',
@@ -195,7 +196,7 @@ class EventTriggerService {
     if (!phone) return null;
 
     // Nettoyer le numero
-    let cleaned = phone.replace(/[\s\-\.]/g, '');
+    const cleaned = phone.replace(/[\s\-.]/g, '');
 
     // Si deja au format international
     if (cleaned.startsWith('+')) {
@@ -226,7 +227,7 @@ class EventTriggerService {
     // ============================================
     // Variables de structure (depuis parametres)
     // ============================================
-    const structureVars = this.getStructureVariables();
+    const structureVars = await this.getStructureVariables();
     Object.assign(variables, structureVars);
 
     // ============================================
@@ -462,7 +463,7 @@ class EventTriggerService {
       }
 
     } catch (error) {
-      console.error('Erreur preparation variables emprunts:', error);
+      logger.error('Erreur preparation variables emprunts:', error);
     }
 
     return variables;
@@ -520,18 +521,39 @@ class EventTriggerService {
   }
 
   /**
-   * Recupere les variables de structure depuis les parametres
-   * @returns {Object} - Variables de structure
+   * Recupere les variables de structure (nom, adresse, contact) pour les templates.
+   * Source : table parametres_structure, avec repli sur les variables d'environnement.
+   * @returns {Promise<Object>} - Variables de structure
    */
-  getStructureVariables() {
-    // TODO: Charger depuis la table Parametrage quand elle existera
-    // Pour l'instant, utiliser des valeurs par defaut ou des variables d'environnement
-    return {
+  async getStructureVariables() {
+    const defaults = {
       structure_nom: process.env.STRUCTURE_NOM || 'Ludotheque',
       structure_adresse: process.env.STRUCTURE_ADRESSE || '',
       structure_email: process.env.STRUCTURE_EMAIL || '',
-      structure_telephone: process.env.STRUCTURE_TELEPHONE || ''
+      structure_telephone: process.env.STRUCTURE_TELEPHONE || '',
+      structure_site_web: ''
     };
+
+    try {
+      const { ParametresStructure } = require('../models');
+      if (!ParametresStructure) return defaults;
+      const params = await ParametresStructure.findOne({ order: [['id', 'ASC']] });
+      if (!params) return defaults;
+
+      const localite = [params.code_postal, params.ville].filter(Boolean).join(' ');
+      const adresse = [params.adresse, localite].filter(Boolean).join(', ');
+
+      return {
+        structure_nom: params.nom_structure || defaults.structure_nom,
+        structure_adresse: adresse || defaults.structure_adresse,
+        structure_email: params.email || defaults.structure_email,
+        structure_telephone: params.telephone || defaults.structure_telephone,
+        structure_site_web: params.site_web || ''
+      };
+    } catch (error) {
+      logger.warn('Parametres structure indisponibles pour les variables de template:', error.message);
+      return defaults;
+    }
   }
 
   /**

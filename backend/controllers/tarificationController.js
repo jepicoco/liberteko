@@ -11,6 +11,7 @@ const {
   RegleReduction, HistoriqueQuotientFamilial, Utilisateur
 } = require('../models');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // ============================================================
 // SIMULATION ET CALCUL
@@ -49,7 +50,7 @@ exports.simulerCotisation = async (req, res) => {
     logger.error(`Erreur simulation cotisation: ${error.message}`);
     res.status(500).json({
       error: 'Erreur lors de la simulation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -103,7 +104,7 @@ exports.creerCotisation = async (req, res) => {
     logger.error(`Erreur création cotisation: ${error.message}`);
     res.status(500).json({
       error: 'Erreur lors de la création de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -131,7 +132,7 @@ exports.getTarifsDisponibles = async (req, res) => {
     logger.error(`Erreur tarifs disponibles: ${error.message}`);
     res.status(500).json({
       error: 'Erreur lors de la récupération des tarifs',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -157,7 +158,7 @@ exports.getRecapitulatifReductions = async (req, res) => {
     logger.error(`Erreur récapitulatif réductions: ${error.message}`);
     res.status(500).json({
       error: 'Erreur lors de la récupération du récapitulatif',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -438,7 +439,7 @@ exports.setUtilisateurQF = async (req, res) => {
     logger.error(`Erreur définition QF: ${error.message}`);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -476,7 +477,7 @@ exports.setHeritageQF = async (req, res) => {
     logger.error(`Erreur modification héritage QF: ${error.message}`);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

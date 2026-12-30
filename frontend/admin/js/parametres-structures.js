@@ -6,7 +6,7 @@
 let structures = [];
 let groupes = [];
 let utilisateursDisponibles = [];
-let availableConnectors = { email: [], sms: [] };
+const availableConnectors = { email: [], sms: [] };
 
 // ==================== INITIALISATION ====================
 
@@ -803,12 +803,6 @@ async function toggleGroupe(id) {
 
 // ==================== UTILITAIRES ====================
 
-function escapeHtml(str) {
-  if (!str) return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 // Export pour utilisation globale
 window.initStructuresPage = initStructuresPage;

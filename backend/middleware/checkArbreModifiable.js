@@ -6,6 +6,7 @@
  */
 
 const { ArbreDecision } = require('../models');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Middleware qui verifie si l'arbre est modifiable
@@ -51,7 +52,7 @@ async function checkArbreModifiable(req, res, next) {
     return res.status(500).json({
       success: false,
       error: 'Erreur lors de la verification de l\'arbre',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 }

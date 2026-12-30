@@ -18,6 +18,9 @@ const {
   sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { clampLimit } = require('../utils/pagination');
+const { createReferentielCrud } = require('../utils/referentielCrud');
 
 // Include configurations for queries
 const INCLUDE_REFS = [
@@ -129,13 +132,14 @@ exports.getAll = async (req, res) => {
     }
 
     // Calculate pagination
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const safeLimit = clampLimit(limit);
+    const offset = (Math.max(parseInt(page) || 1, 1) - 1) * safeLimit;
 
     // Execute query
     const { count, rows: films } = await Film.findAndCountAll({
       where,
       include,
-      limit: parseInt(limit),
+      limit: safeLimit,
       offset,
       order: [[sort, order.toUpperCase()]],
       distinct: true
@@ -146,12 +150,12 @@ exports.getAll = async (req, res) => {
       pagination: {
         total: count,
         page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(count / parseInt(limit))
+        limit: safeLimit,
+        totalPages: Math.ceil(count / safeLimit)
       }
     });
   } catch (error) {
-    console.error('Error fetching films:', error);
+    logger.error('Error fetching films:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des films' });
   }
 };
@@ -169,7 +173,7 @@ exports.getById = async (req, res) => {
 
     res.json(film);
   } catch (error) {
-    console.error('Error fetching film:', error);
+    logger.error('Error fetching film:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération du film' });
   }
 };
@@ -245,7 +249,7 @@ exports.create = async (req, res) => {
     res.status(201).json(createdFilm);
   } catch (error) {
     await t.rollback();
-    console.error('Error creating film:', error);
+    logger.error('Error creating film:', error);
     res.status(500).json({ error: 'Erreur lors de la création du film' });
   }
 };
@@ -333,7 +337,7 @@ exports.update = async (req, res) => {
     res.json(updatedFilm);
   } catch (error) {
     await t.rollback();
-    console.error('Error updating film:', error);
+    logger.error('Error updating film:', error);
     res.status(500).json({ error: 'Erreur lors de la mise à jour du film' });
   }
 };
@@ -351,7 +355,7 @@ exports.delete = async (req, res) => {
 
     res.json({ message: 'Film supprimé avec succès' });
   } catch (error) {
-    console.error('Error deleting film:', error);
+    logger.error('Error deleting film:', error);
     res.status(500).json({ error: 'Erreur lors de la suppression du film' });
   }
 };
@@ -368,46 +372,8 @@ exports.getGenres = async (req, res) => {
     });
     res.json(genres);
   } catch (error) {
-    console.error('Error fetching genres films:', error);
+    logger.error('Error fetching genres films:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des genres' });
-  }
-};
-
-exports.createGenre = async (req, res) => {
-  try {
-    const genre = await GenreFilm.create(req.body);
-    res.status(201).json(genre);
-  } catch (error) {
-    console.error('Error creating genre film:', error);
-    res.status(500).json({ error: 'Erreur lors de la création du genre' });
-  }
-};
-
-exports.updateGenre = async (req, res) => {
-  try {
-    const genre = await GenreFilm.findByPk(req.params.id);
-    if (!genre) {
-      return res.status(404).json({ error: 'Genre non trouvé' });
-    }
-    await genre.update(req.body);
-    res.json(genre);
-  } catch (error) {
-    console.error('Error updating genre film:', error);
-    res.status(500).json({ error: 'Erreur lors de la mise à jour du genre' });
-  }
-};
-
-exports.deleteGenre = async (req, res) => {
-  try {
-    const genre = await GenreFilm.findByPk(req.params.id);
-    if (!genre) {
-      return res.status(404).json({ error: 'Genre non trouvé' });
-    }
-    await genre.destroy();
-    res.json({ message: 'Genre supprimé avec succès' });
-  } catch (error) {
-    console.error('Error deleting genre film:', error);
-    res.status(500).json({ error: 'Erreur lors de la suppression du genre' });
   }
 };
 
@@ -433,46 +399,8 @@ exports.getRealisateurs = async (req, res) => {
     });
     res.json(realisateurs);
   } catch (error) {
-    console.error('Error fetching realisateurs:', error);
+    logger.error('Error fetching realisateurs:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des réalisateurs' });
-  }
-};
-
-exports.createRealisateur = async (req, res) => {
-  try {
-    const realisateur = await Realisateur.create(req.body);
-    res.status(201).json(realisateur);
-  } catch (error) {
-    console.error('Error creating realisateur:', error);
-    res.status(500).json({ error: 'Erreur lors de la création du réalisateur' });
-  }
-};
-
-exports.updateRealisateur = async (req, res) => {
-  try {
-    const realisateur = await Realisateur.findByPk(req.params.id);
-    if (!realisateur) {
-      return res.status(404).json({ error: 'Réalisateur non trouvé' });
-    }
-    await realisateur.update(req.body);
-    res.json(realisateur);
-  } catch (error) {
-    console.error('Error updating realisateur:', error);
-    res.status(500).json({ error: 'Erreur lors de la mise à jour du réalisateur' });
-  }
-};
-
-exports.deleteRealisateur = async (req, res) => {
-  try {
-    const realisateur = await Realisateur.findByPk(req.params.id);
-    if (!realisateur) {
-      return res.status(404).json({ error: 'Réalisateur non trouvé' });
-    }
-    await realisateur.destroy();
-    res.json({ message: 'Réalisateur supprimé avec succès' });
-  } catch (error) {
-    console.error('Error deleting realisateur:', error);
-    res.status(500).json({ error: 'Erreur lors de la suppression du réalisateur' });
   }
 };
 
@@ -498,46 +426,8 @@ exports.getActeurs = async (req, res) => {
     });
     res.json(acteurs);
   } catch (error) {
-    console.error('Error fetching acteurs:', error);
+    logger.error('Error fetching acteurs:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des acteurs' });
-  }
-};
-
-exports.createActeur = async (req, res) => {
-  try {
-    const acteur = await Acteur.create(req.body);
-    res.status(201).json(acteur);
-  } catch (error) {
-    console.error('Error creating acteur:', error);
-    res.status(500).json({ error: 'Erreur lors de la création de l\'acteur' });
-  }
-};
-
-exports.updateActeur = async (req, res) => {
-  try {
-    const acteur = await Acteur.findByPk(req.params.id);
-    if (!acteur) {
-      return res.status(404).json({ error: 'Acteur non trouvé' });
-    }
-    await acteur.update(req.body);
-    res.json(acteur);
-  } catch (error) {
-    console.error('Error updating acteur:', error);
-    res.status(500).json({ error: 'Erreur lors de la mise à jour de l\'acteur' });
-  }
-};
-
-exports.deleteActeur = async (req, res) => {
-  try {
-    const acteur = await Acteur.findByPk(req.params.id);
-    if (!acteur) {
-      return res.status(404).json({ error: 'Acteur non trouvé' });
-    }
-    await acteur.destroy();
-    res.json({ message: 'Acteur supprimé avec succès' });
-  } catch (error) {
-    console.error('Error deleting acteur:', error);
-    res.status(500).json({ error: 'Erreur lors de la suppression de l\'acteur' });
   }
 };
 
@@ -553,46 +443,8 @@ exports.getStudios = async (req, res) => {
     });
     res.json(studios);
   } catch (error) {
-    console.error('Error fetching studios:', error);
+    logger.error('Error fetching studios:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des studios' });
-  }
-};
-
-exports.createStudio = async (req, res) => {
-  try {
-    const studio = await Studio.create(req.body);
-    res.status(201).json(studio);
-  } catch (error) {
-    console.error('Error creating studio:', error);
-    res.status(500).json({ error: 'Erreur lors de la création du studio' });
-  }
-};
-
-exports.updateStudio = async (req, res) => {
-  try {
-    const studio = await Studio.findByPk(req.params.id);
-    if (!studio) {
-      return res.status(404).json({ error: 'Studio non trouvé' });
-    }
-    await studio.update(req.body);
-    res.json(studio);
-  } catch (error) {
-    console.error('Error updating studio:', error);
-    res.status(500).json({ error: 'Erreur lors de la mise à jour du studio' });
-  }
-};
-
-exports.deleteStudio = async (req, res) => {
-  try {
-    const studio = await Studio.findByPk(req.params.id);
-    if (!studio) {
-      return res.status(404).json({ error: 'Studio non trouvé' });
-    }
-    await studio.destroy();
-    res.json({ message: 'Studio supprimé avec succès' });
-  } catch (error) {
-    console.error('Error deleting studio:', error);
-    res.status(500).json({ error: 'Erreur lors de la suppression du studio' });
   }
 };
 
@@ -608,46 +460,8 @@ exports.getSupports = async (req, res) => {
     });
     res.json(supports);
   } catch (error) {
-    console.error('Error fetching supports video:', error);
+    logger.error('Error fetching supports video:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des supports' });
-  }
-};
-
-exports.createSupport = async (req, res) => {
-  try {
-    const support = await SupportVideo.create(req.body);
-    res.status(201).json(support);
-  } catch (error) {
-    console.error('Error creating support video:', error);
-    res.status(500).json({ error: 'Erreur lors de la création du support' });
-  }
-};
-
-exports.updateSupport = async (req, res) => {
-  try {
-    const support = await SupportVideo.findByPk(req.params.id);
-    if (!support) {
-      return res.status(404).json({ error: 'Support non trouvé' });
-    }
-    await support.update(req.body);
-    res.json(support);
-  } catch (error) {
-    console.error('Error updating support video:', error);
-    res.status(500).json({ error: 'Erreur lors de la mise à jour du support' });
-  }
-};
-
-exports.deleteSupport = async (req, res) => {
-  try {
-    const support = await SupportVideo.findByPk(req.params.id);
-    if (!support) {
-      return res.status(404).json({ error: 'Support non trouvé' });
-    }
-    await support.destroy();
-    res.json({ message: 'Support supprimé avec succès' });
-  } catch (error) {
-    console.error('Error deleting support video:', error);
-    res.status(500).json({ error: 'Erreur lors de la suppression du support' });
   }
 };
 
@@ -663,46 +477,8 @@ exports.getEmplacements = async (req, res) => {
     });
     res.json(emplacements);
   } catch (error) {
-    console.error('Error fetching emplacements films:', error);
+    logger.error('Error fetching emplacements films:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des emplacements' });
-  }
-};
-
-exports.createEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementFilm.create(req.body);
-    res.status(201).json(emplacement);
-  } catch (error) {
-    console.error('Error creating emplacement film:', error);
-    res.status(500).json({ error: 'Erreur lors de la création de l\'emplacement' });
-  }
-};
-
-exports.updateEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementFilm.findByPk(req.params.id);
-    if (!emplacement) {
-      return res.status(404).json({ error: 'Emplacement non trouvé' });
-    }
-    await emplacement.update(req.body);
-    res.json(emplacement);
-  } catch (error) {
-    console.error('Error updating emplacement film:', error);
-    res.status(500).json({ error: 'Erreur lors de la mise à jour de l\'emplacement' });
-  }
-};
-
-exports.deleteEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementFilm.findByPk(req.params.id);
-    if (!emplacement) {
-      return res.status(404).json({ error: 'Emplacement non trouvé' });
-    }
-    await emplacement.destroy();
-    res.json({ message: 'Emplacement supprimé avec succès' });
-  } catch (error) {
-    console.error('Error deleting emplacement film:', error);
-    res.status(500).json({ error: 'Erreur lors de la suppression de l\'emplacement' });
   }
 };
 
@@ -808,95 +584,66 @@ exports.getStats = async (req, res) => {
       emplacements: emplacementsCount
     });
   } catch (error) {
-    console.error('Error fetching film stats:', error);
+    logger.error('Error fetching film stats:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des statistiques' });
   }
 };
 
 // ============================================
-// Toggle Actif pour Référentiels Films
+// Référentiels - CRUD (factory partagée)
 // ============================================
+// create / update / remove / toggle générés par createReferentielCrud :
+// doublons → 400, usage avant suppression → 400, erreurs serveur masquées en production.
 
-exports.toggleGenre = async (req, res) => {
-  try {
-    const genre = await GenreFilm.findByPk(req.params.id);
-    if (!genre) {
-      return res.status(404).json({ error: 'Genre non trouvé' });
-    }
-    await genre.update({ actif: !genre.actif });
-    res.json(genre);
-  } catch (error) {
-    console.error('Error toggling genre film:', error);
-    res.status(500).json({ error: 'Erreur lors de la modification du genre' });
-  }
-};
+const genreCrud = createReferentielCrud(GenreFilm, {
+  label: 'Genre',
+  usages: [{ model: FilmGenre, field: 'genre_id', label: 'film(s)' }]
+});
+const realisateurCrud = createReferentielCrud(Realisateur, {
+  label: 'Réalisateur',
+  usages: [{ model: FilmRealisateur, field: 'realisateur_id', label: 'film(s)' }]
+});
+const acteurCrud = createReferentielCrud(Acteur, {
+  label: 'Acteur',
+  usages: [{ model: FilmActeur, field: 'acteur_id', label: 'film(s)' }]
+});
+const studioCrud = createReferentielCrud(Studio, {
+  label: 'Studio',
+  usages: [{ model: FilmStudio, field: 'studio_id', label: 'film(s)' }]
+});
+const supportCrud = createReferentielCrud(SupportVideo, {
+  label: 'Support',
+  usages: [{ model: Film, field: 'support_id', label: 'film(s)' }]
+});
+const emplacementCrud = createReferentielCrud(EmplacementFilm, {
+  label: 'Emplacement',
+  duplicateMessage: 'Un emplacement avec ce libellé existe déjà',
+  usages: [{ model: Film, field: 'emplacement_id', label: 'film(s)' }]
+});
 
-exports.toggleRealisateur = async (req, res) => {
-  try {
-    const realisateur = await Realisateur.findByPk(req.params.id);
-    if (!realisateur) {
-      return res.status(404).json({ error: 'Réalisateur non trouvé' });
-    }
-    await realisateur.update({ actif: !realisateur.actif });
-    res.json(realisateur);
-  } catch (error) {
-    console.error('Error toggling realisateur:', error);
-    res.status(500).json({ error: 'Erreur lors de la modification du réalisateur' });
-  }
-};
-
-exports.toggleActeur = async (req, res) => {
-  try {
-    const acteur = await Acteur.findByPk(req.params.id);
-    if (!acteur) {
-      return res.status(404).json({ error: 'Acteur non trouvé' });
-    }
-    await acteur.update({ actif: !acteur.actif });
-    res.json(acteur);
-  } catch (error) {
-    console.error('Error toggling acteur:', error);
-    res.status(500).json({ error: 'Erreur lors de la modification de l\'acteur' });
-  }
-};
-
-exports.toggleStudio = async (req, res) => {
-  try {
-    const studio = await Studio.findByPk(req.params.id);
-    if (!studio) {
-      return res.status(404).json({ error: 'Studio non trouvé' });
-    }
-    await studio.update({ actif: !studio.actif });
-    res.json(studio);
-  } catch (error) {
-    console.error('Error toggling studio:', error);
-    res.status(500).json({ error: 'Erreur lors de la modification du studio' });
-  }
-};
-
-exports.toggleSupport = async (req, res) => {
-  try {
-    const support = await SupportVideo.findByPk(req.params.id);
-    if (!support) {
-      return res.status(404).json({ error: 'Support non trouvé' });
-    }
-    await support.update({ actif: !support.actif });
-    res.json(support);
-  } catch (error) {
-    console.error('Error toggling support:', error);
-    res.status(500).json({ error: 'Erreur lors de la modification du support' });
-  }
-};
-
-exports.toggleEmplacement = async (req, res) => {
-  try {
-    const emplacement = await EmplacementFilm.findByPk(req.params.id);
-    if (!emplacement) {
-      return res.status(404).json({ error: 'Emplacement non trouvé' });
-    }
-    await emplacement.update({ actif: !emplacement.actif });
-    res.json(emplacement);
-  } catch (error) {
-    console.error('Error toggling emplacement film:', error);
-    res.status(500).json({ error: 'Erreur lors de la modification de l\'emplacement' });
-  }
-};
+Object.assign(exports, {
+  createGenre: genreCrud.create,
+  updateGenre: genreCrud.update,
+  deleteGenre: genreCrud.remove,
+  toggleGenre: genreCrud.toggle,
+  createRealisateur: realisateurCrud.create,
+  updateRealisateur: realisateurCrud.update,
+  deleteRealisateur: realisateurCrud.remove,
+  toggleRealisateur: realisateurCrud.toggle,
+  createActeur: acteurCrud.create,
+  updateActeur: acteurCrud.update,
+  deleteActeur: acteurCrud.remove,
+  toggleActeur: acteurCrud.toggle,
+  createStudio: studioCrud.create,
+  updateStudio: studioCrud.update,
+  deleteStudio: studioCrud.remove,
+  toggleStudio: studioCrud.toggle,
+  createSupport: supportCrud.create,
+  updateSupport: supportCrud.update,
+  deleteSupport: supportCrud.remove,
+  toggleSupport: supportCrud.toggle,
+  createEmplacement: emplacementCrud.create,
+  updateEmplacement: emplacementCrud.update,
+  deleteEmplacement: emplacementCrud.remove,
+  toggleEmplacement: emplacementCrud.toggle
+});

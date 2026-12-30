@@ -12,6 +12,8 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const portalSettingsService = require('../services/portalSettingsService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Liste tous les groupes frontend
@@ -38,8 +40,8 @@ exports.getAll = async (req, res) => {
 
     res.json(groupes);
   } catch (error) {
-    console.error('Erreur getAll groupes frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getAll groupes frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -65,8 +67,8 @@ exports.getById = async (req, res) => {
 
     res.json(groupe);
   } catch (error) {
-    console.error('Erreur getById groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getById groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -104,8 +106,8 @@ exports.getBySlug = async (req, res) => {
 
     res.json(groupe);
   } catch (error) {
-    console.error('Erreur getBySlug groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getBySlug groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -134,8 +136,8 @@ exports.getByDomain = async (req, res) => {
 
     res.json(groupe);
   } catch (error) {
-    console.error('Erreur getByDomain groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getByDomain groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -226,8 +228,8 @@ exports.create = async (req, res) => {
     res.status(201).json(createdGroupe);
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur create groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur create groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -345,8 +347,8 @@ exports.update = async (req, res) => {
     res.json(updatedGroupe);
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur update groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur update groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -366,8 +368,8 @@ exports.delete = async (req, res) => {
     await groupe.destroy();
     res.json({ message: 'Groupe supprime' });
   } catch (error) {
-    console.error('Erreur delete groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur delete groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -386,8 +388,8 @@ exports.toggle = async (req, res) => {
     await groupe.update({ actif: !groupe.actif });
     res.json({ actif: groupe.actif, message: groupe.actif ? 'Groupe active' : 'Groupe desactive' });
   } catch (error) {
-    console.error('Erreur toggle groupe frontend:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur toggle groupe frontend:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -431,8 +433,8 @@ exports.updateStructuresOrder = async (req, res) => {
     res.json(groupe);
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur updateStructuresOrder:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur updateStructuresOrder:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -455,8 +457,8 @@ exports.getResolvedParams = async (req, res) => {
     const resolvedParams = await portalSettingsService.getResolvedPortalParams(groupe);
     res.json(resolvedParams);
   } catch (error) {
-    console.error('Erreur getResolvedParams:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getResolvedParams:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -482,8 +484,8 @@ exports.updateParametres = async (req, res) => {
       parametres: newParametres
     });
   } catch (error) {
-    console.error('Erreur updateParametres:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur updateParametres:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -516,8 +518,8 @@ exports.deleteParametres = async (req, res) => {
       parametres: newParametres
     });
   } catch (error) {
-    console.error('Erreur deleteParametres:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur deleteParametres:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -528,7 +530,7 @@ exports.getConfigurableParams = async (req, res) => {
   try {
     res.json(portalSettingsService.CONFIGURABLE_PARAMS);
   } catch (error) {
-    console.error('Erreur getConfigurableParams:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getConfigurableParams:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };

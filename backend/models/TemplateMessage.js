@@ -203,7 +203,7 @@ module.exports = (sequelize) => {
     const regex = /\{\{(\w+)\}\}/g;
     result = result.replace(regex, (match, variable) => {
       // Si la variable existe dans data, la remplacer
-      if (data.hasOwnProperty(variable)) {
+      if (Object.prototype.hasOwnProperty.call(data, variable)) {
         return data[variable] !== null && data[variable] !== undefined ? String(data[variable]) : '';
       }
       // Sinon, laisser la variable telle quelle
@@ -223,7 +223,7 @@ module.exports = (sequelize) => {
     const missing = [];
 
     variablesRequises.forEach(variable => {
-      if (!data.hasOwnProperty(variable) || data[variable] === null || data[variable] === undefined) {
+      if (!Object.prototype.hasOwnProperty.call(data, variable) || data[variable] === null || data[variable] === undefined) {
         missing.push(variable);
       }
     });

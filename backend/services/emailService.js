@@ -1,13 +1,14 @@
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
 const { ConfigurationEmail, TemplateMessage, EmailLog, ModuleActif } = require('../models');
+const logger = require('../utils/logger');
 
 // Configuration du chiffrement AES-256-CBC pour les mots de passe SMTP
 const ENCRYPTION_ALGORITHM = 'aes-256-cbc';
 const ENCRYPTION_KEY = Buffer.from(process.env.EMAIL_ENCRYPTION_KEY || '', 'hex');
 
 if (ENCRYPTION_KEY.length !== 32) {
-  console.warn('⚠️  EMAIL_ENCRYPTION_KEY must be 32 bytes (64 hex chars). Email password encryption may not work properly.');
+  logger.warn('⚠️  EMAIL_ENCRYPTION_KEY must be 32 bytes (64 hex chars). Email password encryption may not work properly.');
 }
 
 /**
@@ -86,7 +87,7 @@ class EmailService {
         try {
           smtpPassword = this.decryptPassword(smtpPassword);
         } catch (decryptError) {
-          console.warn('⚠️  Impossible de déchiffrer le mot de passe SMTP, utilisation en clair');
+          logger.warn('⚠️  Impossible de déchiffrer le mot de passe SMTP, utilisation en clair');
           // Si le déchiffrement échoue, le mot de passe est peut-être en clair
         }
       }
@@ -117,12 +118,12 @@ class EmailService {
         await this.transporter.verify();
         return true;
       } catch (verifyError) {
-        console.error('Erreur SMTP:', verifyError.message);
+        logger.error('Erreur SMTP:', verifyError.message);
         // Ne pas réinitialiser le transporteur, il pourra peut-être fonctionner quand même
         return false;
       }
     } catch (error) {
-      console.error('Erreur init email:', error.message);
+      logger.error('Erreur init email:', error.message);
       return false;
     }
   }
@@ -169,7 +170,7 @@ class EmailService {
       return await ModuleActif.isActif('communications');
     } catch (error) {
       // En cas d'erreur (table non créée), considérer comme actif (fail-safe)
-      console.warn('Impossible de vérifier le module communications:', error.message);
+      logger.warn('Impossible de vérifier le module communications:', error.message);
       return true;
     }
   }
@@ -232,7 +233,7 @@ class EmailService {
 
       return { success: true, messageId: info.messageId, logId: emailLog.id };
     } catch (error) {
-      console.error('Erreur envoi email avec pièce jointe:', error.message);
+      logger.error('Erreur envoi email avec pièce jointe:', error.message);
 
       // Mettre à jour le log avec l'erreur
       await emailLog.update({
@@ -300,7 +301,7 @@ class EmailService {
 
       return { success: true, messageId: info.messageId, logId: emailLog.id };
     } catch (error) {
-      console.error('Erreur envoi email:', error.message);
+      logger.error('Erreur envoi email:', error.message);
 
       // Mettre à jour le log avec l'erreur
       await emailLog.update({
@@ -334,7 +335,7 @@ class EmailService {
         ...options
       });
     } catch (error) {
-      console.error(`Erreur template '${templateCode}':`, error.message);
+      logger.error(`Erreur template '${templateCode}':`, error.message);
       throw error;
     }
   }
@@ -494,7 +495,8 @@ class EmailService {
         try {
           smtpPassword = this.decryptPassword(smtpPassword);
         } catch (decryptError) {
-          // Si le déchiffrement échoue, le mot de passe est peut-être en clair
+          // Si le déchiffrement échoue, le mot de passe est peut-être stocké en clair (ancienne config)
+          logger.warn('Dechiffrement du mot de passe SMTP impossible, utilisation de la valeur brute:', decryptError.message);
         }
       }
 
@@ -522,7 +524,7 @@ class EmailService {
         message: 'Connexion SMTP réussie'
       };
     } catch (error) {
-      console.error('Erreur test SMTP:', error.message);
+      logger.error('Erreur test SMTP:', error.message);
       return {
         success: false,
         message: error.message

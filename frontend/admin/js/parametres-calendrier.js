@@ -465,18 +465,7 @@ async function importerVacances() {
 
 // ==================== UTILITAIRES ====================
 
-function escapeHtml(text) {
-  if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
-function formatDate(dateStr) {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
 
 // Export pour utilisation globale
 window.initCalendrierPage = initCalendrierPage;

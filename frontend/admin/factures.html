@@ -437,6 +437,7 @@
 
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="js/admin-template.js"></script>
+  <script src="js/utils.js"></script>
   <script src="js/api-admin.js"></script>
   <script>
     let facturesData = [];
@@ -991,9 +992,6 @@
       }
     }
 
-    function formatMontant(montant) {
-      return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(montant || 0);
-    }
 
     function formatDate(date) {
       if (!date) return '-';

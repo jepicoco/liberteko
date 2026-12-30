@@ -6,6 +6,7 @@
 const frequentationService = require('../services/frequentationService');
 const communeService = require('../services/communeService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * GET /api/external/frequentation/config
@@ -25,7 +26,7 @@ exports.getConfig = async (req, res) => {
     res.json(config);
   } catch (error) {
     logger.error('Erreur getConfig tablette:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -75,7 +76,7 @@ exports.createEnregistrement = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur createEnregistrement tablette:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -118,7 +119,7 @@ exports.syncRecords = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur syncRecords:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -145,7 +146,7 @@ exports.searchCommunes = async (req, res) => {
     })));
   } catch (error) {
     logger.error('Erreur searchCommunes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -175,7 +176,7 @@ exports.getAllCommunes = async (req, res) => {
     res.json(communes);
   } catch (error) {
     logger.error('Erreur getAllCommunes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -243,6 +244,6 @@ exports.pair = async (req, res) => {
 
   } catch (error) {
     logger.error('Erreur pair:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };

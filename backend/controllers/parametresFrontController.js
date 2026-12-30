@@ -5,6 +5,7 @@
 
 const crypto = require('crypto');
 const { ParametresFront, ParametresFrontStructure } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Genere une cle aleatoire pour le bypass de maintenance
@@ -40,7 +41,7 @@ async function getOrCreateStructureParams(structureId) {
  */
 exports.getParametres = async (req, res) => {
   try {
-    const structureId = req.headers['x-structure-id'];
+    const structureId = req.structureId || null;
     const parametresGlobaux = await ParametresFront.getParametres();
 
     // Si pas de structure specifiee, retourner les parametres globaux
@@ -76,7 +77,7 @@ exports.getParametres = async (req, res) => {
     merged.structure_id = parseInt(structureId);
     res.json(merged);
   } catch (error) {
-    console.error('Erreur getParametres front:', error);
+    logger.error('Erreur getParametres front:', error);
     res.status(500).json({ error: 'Erreur lors de la recuperation des parametres' });
   }
 };
@@ -89,7 +90,7 @@ exports.getParametresPublics = async (req, res) => {
     const parametres = await ParametresFront.getParametres();
     res.json(parametres.toPublicJSON());
   } catch (error) {
-    console.error('Erreur getParametresPublics front:', error);
+    logger.error('Erreur getParametresPublics front:', error);
     res.status(500).json({ error: 'Erreur lors de la recuperation des parametres publics' });
   }
 };
@@ -100,7 +101,7 @@ exports.getParametresPublics = async (req, res) => {
  */
 exports.updateParametres = async (req, res) => {
   try {
-    const structureId = req.headers['x-structure-id'];
+    const structureId = req.structureId || null;
     const {
       // Identite
       nom_site, logo_url, favicon_url,
@@ -331,7 +332,7 @@ exports.updateParametres = async (req, res) => {
 
     res.json(parametres);
   } catch (error) {
-    console.error('Erreur updateParametres front:', error);
+    logger.error('Erreur updateParametres front:', error);
     res.status(500).json({ error: 'Erreur lors de la mise a jour des parametres' });
   }
 };
@@ -344,7 +345,7 @@ exports.updateSection = async (req, res) => {
     const { section } = req.params;
     const updates = req.body;
 
-    let parametres = await ParametresFront.getParametres();
+    const parametres = await ParametresFront.getParametres();
 
     // Valider la section
     const sectionsValides = ['identite', 'seo', 'modules', 'legal', 'contact', 'reseaux', 'personnalisation', 'maintenance'];
@@ -385,7 +386,7 @@ exports.updateSection = async (req, res) => {
       parametres
     });
   } catch (error) {
-    console.error('Erreur updateSection front:', error);
+    logger.error('Erreur updateSection front:', error);
     res.status(500).json({ error: 'Erreur lors de la mise a jour de la section' });
   }
 };
@@ -395,15 +396,22 @@ exports.updateSection = async (req, res) => {
  */
 exports.uploadLogo = async (req, res) => {
   try {
-    // TODO: Implementer l'upload de fichier avec multer
-    // Pour l'instant, on accepte juste une URL
+    // Fichiers envoyés en multipart (champs `logo` / `favicon`) ou URLs fournies dans le corps JSON
+    const { publicUrl } = require('../middleware/uploadImage');
+    const files = req.files || {};
     const { logo_url, favicon_url } = req.body;
 
-    let parametres = await ParametresFront.getParametres();
+    const parametres = await ParametresFront.getParametres();
 
     const updates = {};
-    if (logo_url !== undefined) updates.logo_url = logo_url;
-    if (favicon_url !== undefined) updates.favicon_url = favicon_url;
+    if (files.logo && files.logo[0]) updates.logo_url = publicUrl(files.logo[0]);
+    else if (logo_url !== undefined) updates.logo_url = logo_url;
+    if (files.favicon && files.favicon[0]) updates.favicon_url = publicUrl(files.favicon[0]);
+    else if (favicon_url !== undefined) updates.favicon_url = favicon_url;
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'Aucun fichier ni URL fourni' });
+    }
 
     await parametres.update(updates);
 
@@ -413,7 +421,7 @@ exports.uploadLogo = async (req, res) => {
       favicon_url: parametres.favicon_url
     });
   } catch (error) {
-    console.error('Erreur uploadLogo:', error);
+    logger.error('Erreur uploadLogo:', error);
     res.status(500).json({ error: 'Erreur lors de la mise a jour du logo' });
   }
 };

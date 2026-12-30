@@ -74,7 +74,12 @@
     "job-reservation-expirations": "node backend/jobs/reservationExpirations.js",
     "job-reservation-rappels": "node backend/jobs/reservationRappels.js",
     "install:first": "node scripts/install.js",
-    "install:check": "node scripts/install.js --check"
+    "install:check": "node scripts/install.js --check",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"backend/**/*.js\" \"tests/**/*.js\" \"database/**/*.js\" \"scripts/**/*.js\"",
+    "format:check": "prettier --check \"backend/**/*.js\" \"tests/**/*.js\"",
+    "prepare": "husky"
   },
   "keywords": [
     "liberteko",
@@ -110,8 +115,21 @@
     "xml2js": "^0.6.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "husky": "^9.1.7",
     "jest": "^29.7.0",
+    "lint-staged": "^15.5.2",
     "nodemon": "^3.0.2",
+    "prettier": "^3.10.3",
     "sequelize-cli": "^6.6.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "lint-staged": {
+    "*.js": "eslint --fix"
   }
 }

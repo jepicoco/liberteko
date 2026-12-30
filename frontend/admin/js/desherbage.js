@@ -841,17 +841,7 @@ function refreshList() {
 // Utilitaires
 // ============================================
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
 
-function formatDate(dateStr) {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('fr-FR');
-}
 
 function showAlert(message, type = 'info') {
     const alertContainer = document.getElementById('alertContainer');
@@ -871,7 +861,7 @@ function showAlert(message, type = 'info') {
 // GESTION DE LA SELECTION MULTIPLE
 // ============================================
 
-let selectedItems = new Map(); // Map<itemId, {type_article, id, titre}>
+const selectedItems = new Map(); // Map<itemId, {type_article, id, titre}>
 let typesSortieCache = [];
 let lotsEnCoursCache = [];
 

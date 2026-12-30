@@ -2,7 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { verifyToken } = require('../middleware/auth');
 const { isAdmin, isGestionnaire } = require('../middleware/checkRole');
+const { structureContext } = require('../middleware/structureContext');
 const parametresController = require('../controllers/parametresController');
+const { uploadLogo, uploadLogoEtFavicon, handleUploadError } = require('../middleware/uploadImage');
 const parametresFrontController = require('../controllers/parametresFrontController');
 const modesPaiementController = require('../controllers/modesPaiementController');
 const codesReductionController = require('../controllers/codesReductionController');
@@ -18,6 +20,8 @@ const themesSiteController = require('../controllers/themesSiteController');
 const configAccesDonneesController = require('../controllers/configAccesDonneesController');
 const baremesQFController = require('../controllers/baremesQFController');
 const tagsUtilisateurController = require('../controllers/tagsUtilisateurController');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // ============================================
 // Routes pour les themes du site public
@@ -96,26 +100,26 @@ router.get('/structure/public', parametresController.getParametresPublics);
 router.put('/structure', verifyToken, isAdmin(), parametresController.updateParametres);
 
 // Upload du logo (admin seulement)
-router.post('/structure/logo', verifyToken, isAdmin(), parametresController.uploadLogo);
+router.post('/structure/logo', verifyToken, isAdmin(), uploadLogo, handleUploadError, parametresController.uploadLogo);
 
 // ============================================
 // Routes pour les parametres du site public (front)
 // ============================================
 
 // Recuperer les parametres front (admin seulement)
-router.get('/front', verifyToken, isAdmin(), parametresFrontController.getParametres);
+router.get('/front', verifyToken, isAdmin(), structureContext(), parametresFrontController.getParametres);
 
 // Recuperer les parametres front publics (accessible a tous)
 router.get('/front/public', parametresFrontController.getParametresPublics);
 
 // Mettre a jour les parametres front (admin seulement)
-router.put('/front', verifyToken, isAdmin(), parametresFrontController.updateParametres);
+router.put('/front', verifyToken, isAdmin(), structureContext(), parametresFrontController.updateParametres);
 
 // Mettre a jour une section specifique (admin seulement)
 router.put('/front/section/:section', verifyToken, isAdmin(), parametresFrontController.updateSection);
 
 // Upload du logo front (admin seulement)
-router.post('/front/logo', verifyToken, isAdmin(), parametresFrontController.uploadLogo);
+router.post('/front/logo', verifyToken, isAdmin(), uploadLogoEtFavicon, handleUploadError, parametresFrontController.uploadLogo);
 
 // ============================================
 // Routes pour les modes de paiement
@@ -509,8 +513,8 @@ router.get('/operations-comptables', verifyToken, isGestionnaire(), async (req, 
     });
     res.json(operations);
   } catch (error) {
-    console.error('Erreur getAll operations comptables:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getAll operations comptables:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 });
 

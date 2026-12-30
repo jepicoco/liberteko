@@ -24,6 +24,13 @@ npm test -- --testPathPattern=auth # Run tests matching pattern
 npm test -- --coverage             # Generate coverage report
 npm test -- --watch                # Watch mode for development
 
+# Code quality
+npm run lint             # ESLint (backend, database, scripts, tests, frontend)
+npm run lint:fix         # ESLint with auto-fix
+npm run format           # Prettier
+npm run format:check     # Prettier check only
+# Husky pre-commit hook runs lint-staged (eslint --fix on staged .js files)
+
 # Database Setup (run in order for fresh install)
 npm run migrate          # Run pending migrations
 npm run seed             # Base seeds (Sequelize CLI)
@@ -102,6 +109,9 @@ npm run check-triggers        # Diagnostic: check event triggers status
   - `themeService.js` - Site theme CSS variable management
   - `migrationService.js` - Database migration status and execution via API
   - `frequentationService.js` - Visitor counting questionnaires and statistics
+  - `stockService.js` - Cross-module stock view: exemplaire listing, statistics, alerts, bulk updates, stock entries, movement journal (`tracer()` used by other controllers)
+  - `inventaireService.js` - Physical inventory sessions (barcode scan reconciliation, closing with lost marking)
+  - `lotBDPService.js` - BDP loan lots (CRUD, exemplaire attachment, return to BDP with stock exit)
 - `middleware/`:
   - `auth.js` - JWT verification (`verifyToken`)
   - `checkRole.js` - Role-based access control
@@ -113,7 +123,8 @@ npm run check-triggers        # Diagnostic: check event triggers status
   - `structureContext.js` - Injects current structure into request (multi-structure)
   - `groupeFrontendContext.js` - Resolves portal group from domain/slug
   - `portalResolver.js` - Resolves public portal settings from request
-- `utils/` - `logger.js` (Winston with daily rotation), `auditLogger.js` (structured audit events)
+- `utils/` - `logger.js` (Winston with daily rotation, silent in tests), `auditLogger.js` (structured audit events), `httpError.js` (`sendError`, `safeErrorMessage`, `createHttpError`: never leak technical messages in production), `transaction.js` (`withTransaction`), `relationsSync.js` (`syncManyToMany` for junction tables), `referentielCrud.js` (`createReferentielCrud` factory for reference tables), `pagination.js` (`clampLimit`, `parsePagination`, `buildPaginationMeta`)
+- `constants/` - `roles.js` (ROLE_HIERARCHY, ROLES), `modules.js` (ARTICLE_TYPES registry, `resolveArticleType`), `statuts.js` (exemplaire statuses/states, MOUVEMENT_TYPES, inventory statuses)
 
 ### Route Structure
 
@@ -143,7 +154,12 @@ npm run check-triggers        # Diagnostic: check event triggers status
 
 13. **Reservations**: `/api/reservations` - Article reservation queue management
 
-14. **Multi-Structure** (V0.9):
+14. **Stock management** (V0.9, see `docs/STOCK.md`):
+    - `/api/stock` - Cross-module exemplaire listing, statistics, alerts, bulk updates, stock entries, movement journal, barcode lookup
+    - `/api/inventaires` - Physical inventory sessions (scan reconciliation)
+    - `/api/lots-bdp` - BDP loan lots (bibliotheque module)
+
+15. **Multi-Structure** (V0.9):
     - `/api/organisations` - Organisation CRUD
     - `/api/structures` - Structure CRUD with user access management
     - `/api/groupes-frontend` - Portal groupings
@@ -191,6 +207,7 @@ MySQL with Sequelize ORM. Key model groups:
 - **Loan Limits**: `LimiteEmprunt` - Configurable loan limits per user type/status
 - **Frequentation**: `QuestionnaireFrequentation`, `EnregistrementFrequentation`, `CommuneFavorite`, `ApiKey`, `ApiKeyQuestionnaire` - Visitor counting system with tablet PWA
 - **Reservations**: `Reservation` - Article reservation queue system
+- **Stock**: `MouvementStock` (movement journal, all modules), `InventaireSession`, `InventaireScan` (physical inventory), `LotBDP` (BDP loan lots)
 - **Multi-Structure** (V0.9):
   - `Organisation` - Parent entity (e.g., "Foyer Culturel")
   - `Structure` - Operational unit (e.g., "Bibliothèque", "Ludothèque") with its own collections, memberships, and staff
@@ -394,8 +411,14 @@ Current vendor libraries:
 - `sortablejs/` - Drag & drop list sorting
 - `quill/` - Rich text WYSIWYG editor
 - `html5-qrcode/` - Camera-based QR/barcode scanner
+- `tom-select/` - Searchable select inputs
+- `chartjs/` - Charts (statistics pages)
+- `flatpickr/` - Date picker
+- `quagga2/` - Camera barcode scanner (EAN)
+- `leader-line/` - Connector lines (plan editor)
+- `jsbarcode/` - Barcode rendering (scanner configuration sheets)
 
-**Note**: Some pages still use CDN for tom-select, chart.js, flatpickr, and quagga2. These should be migrated to vendor when updated.
+**Note**: All libraries are vendored. No admin page loads a CDN script anymore (checked by the code quality audit).
 
 ## Multi-Structure Architecture (V0.9)
 
@@ -431,6 +454,8 @@ Tests are located in `tests/unit/` with the following organization:
 - `tests/unit/controllers/` - Controller unit tests
 - `tests/unit/services/` - Service unit tests
 - `tests/unit/middleware/` - Middleware unit tests
+- `tests/unit/utils/` - Utility unit tests (httpError, transaction, relationsSync, referentielCrud, pagination)
+- `tests/unit/constants/` - Constants consistency tests
 
 Jest configuration in `jest.config.js`:
 - Test timeout: 10 seconds
@@ -480,8 +505,8 @@ Migrations should be idempotent (check before creating) to allow re-running safe
 The application version is tracked in `version.json` at the project root:
 ```json
 {
-  "version": "0.8.1",
-  "buildDate": "2024-12-17"
+  "version": "0.9.0",
+  "buildDate": "2026-12-30"
 }
 ```
 

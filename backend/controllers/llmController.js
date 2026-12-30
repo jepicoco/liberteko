@@ -5,6 +5,7 @@
 const { ConfigurationLLM } = require('../models');
 const llmService = require('../services/llmService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * GET /api/parametres/llm
@@ -213,7 +214,7 @@ exports.testConnection = async (req, res) => {
     }
   } catch (error) {
     logger.error('Error testing LLM connection', { id: req.params.id, error: error.message });
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error) });
   }
 };
 

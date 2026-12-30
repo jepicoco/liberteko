@@ -357,26 +357,7 @@ async function supprimerCC(id) {
 // Utilitaires
 // ============================================================
 
-function escapeHtml(text) {
-  if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
-function showToast(message, type = 'info') {
-  if (typeof Swal !== 'undefined') {
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info',
-      title: message,
-      showConfirmButton: false,
-      timer: 3000,
-      timerProgressBar: true
-    });
-  }
-}
 
 // Ecouter la touche Entree pour la recherche
 document.addEventListener('DOMContentLoaded', () => {

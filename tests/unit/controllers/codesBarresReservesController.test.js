@@ -84,7 +84,7 @@ describe('CodesBarresReservesController', () => {
 
       await controller.getParametres(req, res);
 
-      expect(mockCodeBarreService.getParametres).toHaveBeenCalledWith('jeu');
+      expect(mockCodeBarreService.getParametres).toHaveBeenCalledWith('jeu', expect.any(Object));
       expect(res.json).toHaveBeenCalledWith({
         success: true,
         parametres: expect.objectContaining({
@@ -136,7 +136,7 @@ describe('CodesBarresReservesController', () => {
         prefix: req.body.prefix,
         sequence_reset: req.body.sequence_reset,
         griller_annules: req.body.griller_annules
-      });
+      }, expect.any(Object));
       expect(res.json).toHaveBeenCalledWith({
         success: true,
         parametres: expect.objectContaining({
@@ -192,7 +192,7 @@ describe('CodesBarresReservesController', () => {
 
       await controller.createLot(req, res);
 
-      expect(mockCodeBarreService.reserveCodes).toHaveBeenCalledWith('jeu', 50, 1);
+      expect(mockCodeBarreService.reserveCodes).toHaveBeenCalledWith('jeu', 50, 1, expect.any(Object));
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: true,

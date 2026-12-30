@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr" class="auth-pending">
+<head>
+  <meta charset="UTF-8">
+  <!-- Anti-flash: masquer le contenu jusqu'à vérification auth -->
+  <style>.auth-pending body { visibility: hidden; }</style>
+  <script>
+    if (!localStorage.getItem('authToken')) {
+      window.location.replace('/admin/login.html');
+    } else {
+      document.documentElement.classList.remove('auth-pending');
+    }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventaire - Liberteko Admin</title>
+  <link rel="icon" href="/public/logo_ludo_transparent_100x100.png" type="image/x-icon" />
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+  <style>
+    .counter { text-align: center; padding: .6rem .5rem; border-radius: .5rem; background: #f8f9fa; }
+    .counter .value { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+    .counter .label { font-size: .75rem; text-transform: uppercase; color: #6c757d; letter-spacing: .03em; }
+    #scanInput { font-size: 1.4rem; letter-spacing: .05em; }
+    #scanResult { min-height: 84px; transition: background-color .2s; }
+    #scanResult.result-trouve { background: #d1e7dd; border-color: #a3cfbb; }
+    #scanResult.result-inattendu { background: #fff3cd; border-color: #ffe69c; }
+    #scanResult.result-inconnu { background: #f8d7da; border-color: #f1aeb5; }
+    #scanResult.result-doublon { background: #e2e3e5; border-color: #c4c8cb; }
+    #cameraContainer { max-width: 420px; }
+    .table-stock td { vertical-align: middle; }
+    .thumb { width: 32px; height: 32px; object-fit: cover; border-radius: 4px; background: #f1f3f5; }
+    .thumb-placeholder { width: 32px; height: 32px; border-radius: 4px; background: #f1f3f5; display: inline-flex; align-items: center; justify-content: center; color: #adb5bd; }
+    .cursor-pointer { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <nav id="admin-navbar"></nav>
+
+  <div class="container-fluid mt-4">
+    <div class="row">
+      <div id="admin-sidebar" class="col-md-2 bg-light"></div>
+
+      <div class="col-md-10">
+        <!-- Vue liste -->
+        <div id="viewList">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h1 class="h3 mb-0"><i class="bi bi-upc-scan me-2"></i>Inventaire</h1>
+              <small class="text-muted">Campagnes de récolement physique des collections</small>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="stock.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-boxes"></i> Stock</a>
+              <button class="btn btn-primary btn-sm" onclick="openNewSessionModal()"><i class="bi bi-plus-lg"></i> Nouvel inventaire</button>
+            </div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-end">
+              <div>
+                <label class="form-label mb-0 small text-muted">Statut</label>
+                <select class="form-select form-select-sm" id="filterStatut" onchange="loadSessions(1)">
+                  <option value="">Tous</option>
+                  <option value="en_cours" selected>En cours</option>
+                  <option value="cloture">Clôturés</option>
+                  <option value="annule">Annulés</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label mb-0 small text-muted">Module</label>
+                <select class="form-select form-select-sm" id="filterType" onchange="loadSessions(1)"><option value="">Tous</option></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm mb-0">
+                <thead class="table-light">
+                  <tr><th>Numéro</th><th>Libellé</th><th>Module</th><th>Périmètre</th><th>Statut</th><th style="min-width:160px;">Avancement</th><th>Ouvert le</th><th>Par</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody id="sessionsBody"><tr><td colspan="9" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span></td></tr></tbody>
+              </table>
+            </div>
+            <div class="card-footer d-flex justify-content-between align-items-center">
+              <small class="text-muted" id="sessionsCount"></small>
+              <nav><ul class="pagination pagination-sm mb-0" id="sessionsPagination"></ul></nav>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vue session -->
+        <div id="viewSession" style="display:none;">
+          <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+            <div>
+              <button class="btn btn-link btn-sm px-0 text-decoration-none" onclick="backToList()"><i class="bi bi-arrow-left"></i> Retour à la liste</button>
+              <h1 class="h3 mb-0"><i class="bi bi-upc-scan me-2"></i><span id="sessionNumero"></span> <span id="sessionStatut"></span></h1>
+              <div class="text-muted" id="sessionSousTitre"></div>
+            </div>
+            <div class="d-flex gap-2" id="sessionActions">
+              <button class="btn btn-outline-secondary btn-sm" onclick="refreshSession()" title="Actualiser"><i class="bi bi-arrow-clockwise"></i></button>
+              <button class="btn btn-outline-danger btn-sm" id="btnAnnuler" onclick="annulerSession()"><i class="bi bi-x-circle"></i> Annuler</button>
+              <button class="btn btn-success btn-sm" id="btnCloturer" onclick="cloturerSession()"><i class="bi bi-check2-circle"></i> Clôturer</button>
+            </div>
+          </div>
+
+          <!-- Compteurs -->
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md"><div class="counter"><div class="value" id="cAttendus">0</div><div class="label">Attendus</div></div></div>
+            <div class="col-6 col-md"><div class="counter"><div class="value text-success" id="cTrouves">0</div><div class="label">Trouvés</div></div></div>
+            <div class="col-6 col-md"><div class="counter"><div class="value text-danger" id="cManquants">0</div><div class="label">Manquants</div></div></div>
+            <div class="col-6 col-md"><div class="counter"><div class="value text-warning" id="cInattendus">0</div><div class="label">Inattendus</div></div></div>
+            <div class="col-6 col-md"><div class="counter"><div class="value text-secondary" id="cInconnus">0</div><div class="label">Inconnus</div></div></div>
+          </div>
+          <div class="progress mb-3" style="height: 10px;"><div class="progress-bar bg-success" id="progressBar" style="width:0%"></div></div>
+
+          <!-- Zone de scan -->
+          <div class="card mb-3" id="scanCard">
+            <div class="card-body">
+              <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                  <label class="form-label fw-semibold"><i class="bi bi-upc"></i> Scanner ou saisir un code-barre</label>
+                  <form onsubmit="event.preventDefault(); submitScan();">
+                    <div class="input-group">
+                      <input type="text" class="form-control form-control-lg" id="scanInput" placeholder="Code-barre" autocomplete="off" autofocus>
+                      <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i></button>
+                    </div>
+                  </form>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small text-muted">État constaté <span class="text-muted">(optionnel)</span></label>
+                  <select class="form-select" id="scanEtat"><option value="">— Inchangé —</option></select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                  <button class="btn btn-outline-secondary" type="button" id="btnCamera" onclick="toggleCamera()"><i class="bi bi-camera"></i> Caméra</button>
+                  <div class="form-check form-switch align-self-center ms-2">
+                    <input class="form-check-input" type="checkbox" id="scanBeep" checked>
+                    <label class="form-check-label small" for="scanBeep">Son</label>
+                  </div>
+                </div>
+              </div>
+              <div id="cameraContainer" class="mt-3" style="display:none;"><div id="cameraReader"></div></div>
+              <div id="scanResult" class="border rounded p-3 mt-3 d-flex align-items-center gap-3">
+                <span class="text-muted">En attente du premier scan…</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Listes -->
+          <ul class="nav nav-tabs mb-3" id="sessionTabs">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabRecents" type="button">Derniers scans</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabManquants" type="button">Manquants <span class="badge bg-danger ms-1" id="badgeManquants">0</span></button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabInattendus" type="button">Inattendus <span class="badge bg-warning text-dark ms-1" id="badgeInattendus">0</span></button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabInconnus" type="button">Inconnus <span class="badge bg-secondary ms-1" id="badgeInconnus">0</span></button></li>
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="tabRecents">
+              <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 table-stock">
+                <thead class="table-light"><tr><th>Heure</th><th>Code-barre</th><th>Notice</th><th>Résultat</th><th>Statut enregistré</th><th>Par</th><th class="text-end"></th></tr></thead>
+                <tbody id="recentsBody"></tbody></table></div></div>
+            </div>
+            <div class="tab-pane fade" id="tabManquants">
+              <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 table-stock">
+                <thead class="table-light"><tr><th></th><th>Notice</th><th>Code-barre</th><th>État</th><th>Emplacement</th></tr></thead>
+                <tbody id="manquantsBody"></tbody></table></div>
+                <div class="card-footer d-flex justify-content-between align-items-center"><small class="text-muted" id="manquantsCount"></small><nav><ul class="pagination pagination-sm mb-0" id="manquantsPagination"></ul></nav></div></div>
+            </div>
+            <div class="tab-pane fade" id="tabInattendus">
+              <div class="alert alert-warning py-2 small"><i class="bi bi-info-circle"></i> Exemplaires physiquement présents mais enregistrés ailleurs (autre emplacement) ou sous un autre statut (emprunté, maintenance, perdu, sorti…). Corrigez-les depuis la page Stock.</div>
+              <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 table-stock">
+                <thead class="table-light"><tr><th>Heure</th><th>Code-barre</th><th>Notice</th><th>Statut enregistré</th><th>Commentaire</th><th class="text-end"></th></tr></thead>
+                <tbody id="inattendusBody"></tbody></table></div>
+                <div class="card-footer"><nav><ul class="pagination pagination-sm mb-0" id="inattendusPagination"></ul></nav></div></div>
+            </div>
+            <div class="tab-pane fade" id="tabInconnus">
+              <div class="alert alert-secondary py-2 small"><i class="bi bi-info-circle"></i> Codes-barres ne correspondant à aucun exemplaire de cette collection : étiquette d'un autre module, exemplaire non enregistré ou code erroné.</div>
+              <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+                <thead class="table-light"><tr><th>Heure</th><th>Code-barre</th><th>Commentaire</th><th>Par</th><th class="text-end"></th></tr></thead>
+                <tbody id="inconnusBody"></tbody></table></div>
+                <div class="card-footer"><nav><ul class="pagination pagination-sm mb-0" id="inconnusPagination"></ul></nav></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal nouvel inventaire -->
+  <div class="modal fade" id="newSessionModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-plus-lg"></i> Nouvel inventaire</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Module <span class="text-danger">*</span></label>
+            <select class="form-select" id="newType" onchange="onNewTypeChange()"></select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Périmètre</label>
+            <select class="form-select" id="newEmplacement"><option value="">Toute la collection</option></select>
+            <div class="form-text">Limiter à un emplacement permet d'inventorier rayon par rayon.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Libellé</label>
+            <input type="text" class="form-control" id="newLibelle" placeholder="Ex : Inventaire annuel 2026, Rayon BD…">
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="newMarquerPerdus">
+            <label class="form-check-label" for="newMarquerPerdus">À la clôture, passer les manquants en « perdu »</label>
+            <div class="form-text">Modifiable au moment de la clôture.</div>
+          </div>
+          <div class="mb-0">
+            <label class="form-label">Notes</label>
+            <textarea class="form-control" id="newNotes" rows="2"></textarea>
+          </div>
+          <div class="alert alert-info py-2 small mt-3 mb-0" id="newAttendusInfo" style="display:none;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="createSession()"><i class="bi bi-play-fill"></i> Démarrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/vendor/html5-qrcode/html5-qrcode.min.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api-admin.js"></script>
+  <script src="js/auth-admin.js"></script>
+  <script src="js/admin-navigation.js"></script>
+  <script src="js/admin-template.js"></script>
+  <script src="js/stock-common.js"></script>
+  <script src="js/inventaire.js"></script>
+</body>
+</html>

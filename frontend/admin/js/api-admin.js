@@ -1482,3 +1482,212 @@ const provenancesAPI = {
     });
   }
 };
+
+// ============ GESTION DE STOCK ============
+
+const stockAPI = {
+  /** Référentiels (types accessibles, statuts, états, types de mouvement) */
+  async getReferentiels() {
+    return await apiRequest('/stock/referentiels');
+  },
+
+  /** Statistiques consolidées et par module */
+  async getStatistiques() {
+    return await apiRequest('/stock/statistiques');
+  },
+
+  /** Alertes (maintenance, perdus, lots BDP) */
+  async getAlertes(limite = 20) {
+    return await apiRequest(`/stock/alertes?limite=${limite}`);
+  },
+
+  /**
+   * Exemplaires d'un module, filtrés et paginés
+   * @param {string} type - 'jeu' | 'livre' | 'film' | 'disque'
+   * @param {Object} params - statut, etat, emplacement_id, search, sans_code_barre, page, limit, sort, order…
+   */
+  async getExemplaires(type, params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/stock/${type}/exemplaires?${query.toString()}`);
+  },
+
+  /** Historique des mouvements d'un exemplaire */
+  async getHistorique(type, exemplaireId) {
+    return await apiRequest(`/stock/${type}/exemplaires/${exemplaireId}/historique`);
+  },
+
+  /**
+   * Modification en masse
+   * @param {Object} data - { ids: [], statut?, etat?, emplacement_id?, notes?, motif?, commentaire? }
+   */
+  async updateExemplaires(type, data) {
+    return await apiRequest(`/stock/${type}/exemplaires`, {
+      method: 'PATCH',
+      body: JSON.stringify(data)
+    });
+  },
+
+  /**
+   * Entrée en stock de N exemplaires pour une notice
+   * @param {Object} data - { quantite, etat, emplacement_id, prix_achat, date_acquisition, provenance_id, codes_barres, notes, motif }
+   */
+  async entrerEnStock(type, articleId, data) {
+    return await apiRequest(`/stock/${type}/articles/${articleId}/entree`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  /** Notices sans aucun exemplaire */
+  async getNoticesSansExemplaire(type, params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/stock/${type}/notices-sans-exemplaire?${query.toString()}`);
+  },
+
+  /** Journal des mouvements */
+  async getMouvements(params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/stock/mouvements?${query.toString()}`);
+  },
+
+  /** Mouvement manuel (correction / commentaire) */
+  async createMouvement(data) {
+    return await apiRequest('/stock/mouvements', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  /** Recherche transverse par code-barre (avec historique) */
+  async getByBarcode(codeBarre) {
+    return await apiRequest(`/stock/by-barcode/${encodeURIComponent(codeBarre)}`);
+  }
+};
+
+// ============ INVENTAIRES ============
+
+const inventairesAPI = {
+  async getAll(params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/inventaires?${query.toString()}`);
+  },
+
+  /** @param {Object} data - { type_article, emplacement_id, libelle, marquer_manquants_perdus, notes } */
+  async create(data) {
+    return await apiRequest('/inventaires', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  async getById(id) {
+    return await apiRequest(`/inventaires/${id}`);
+  },
+
+  async getScans(id, params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/inventaires/${id}/scans?${query.toString()}`);
+  },
+
+  async getManquants(id, params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/inventaires/${id}/manquants?${query.toString()}`);
+  },
+
+  /** @param {Object} data - { code_barre, etat_constate?, commentaire? } */
+  async scan(id, data) {
+    return await apiRequest(`/inventaires/${id}/scan`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  async deleteScan(id, scanId) {
+    return await apiRequest(`/inventaires/${id}/scans/${scanId}`, { method: 'DELETE' });
+  },
+
+  /** @param {Object} data - { marquer_manquants_perdus?, notes? } */
+  async cloturer(id, data = {}) {
+    return await apiRequest(`/inventaires/${id}/cloturer`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  async annuler(id) {
+    return await apiRequest(`/inventaires/${id}/annuler`, { method: 'POST' });
+  }
+};
+
+// ============ LOTS BDP ============
+
+const lotsBDPAPI = {
+  async getAll(params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/lots-bdp?${query.toString()}`);
+  },
+
+  async getStats() {
+    return await apiRequest('/lots-bdp/stats');
+  },
+
+  async getById(id) {
+    return await apiRequest(`/lots-bdp/${id}`);
+  },
+
+  async getExemplaires(id, params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v);
+    });
+    return await apiRequest(`/lots-bdp/${id}/exemplaires?${query.toString()}`);
+  },
+
+  async create(data) {
+    return await apiRequest('/lots-bdp', { method: 'POST', body: JSON.stringify(data) });
+  },
+
+  async update(id, data) {
+    return await apiRequest(`/lots-bdp/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  },
+
+  async addExemplaires(id, exemplaireIds) {
+    return await apiRequest(`/lots-bdp/${id}/exemplaires`, {
+      method: 'POST',
+      body: JSON.stringify({ exemplaire_ids: exemplaireIds })
+    });
+  },
+
+  async removeExemplaire(id, exemplaireId) {
+    return await apiRequest(`/lots-bdp/${id}/exemplaires/${exemplaireId}`, { method: 'DELETE' });
+  },
+
+  /** @param {Object} data - { nb_exemplaires_retournes?, forcer? } */
+  async retourner(id, data = {}) {
+    return await apiRequest(`/lots-bdp/${id}/retour`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  }
+};

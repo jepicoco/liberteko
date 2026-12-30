@@ -5,6 +5,7 @@
 
 const { DataTypes } = require('sequelize');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 // Clé de chiffrement pour les API keys (utilise EMAIL_ENCRYPTION_KEY existante)
 const ENCRYPTION_KEY = process.env.EMAIL_ENCRYPTION_KEY;
@@ -16,7 +17,7 @@ const IV_LENGTH = 16;
 function encrypt(text) {
   if (!text) return null;
   if (!ENCRYPTION_KEY || ENCRYPTION_KEY.length < 32) {
-    console.warn('EMAIL_ENCRYPTION_KEY not set or too short, storing API key in plain text');
+    logger.warn('EMAIL_ENCRYPTION_KEY not set or too short, storing API key in plain text');
     return text;
   }
   const iv = crypto.randomBytes(IV_LENGTH);
@@ -46,7 +47,7 @@ function decrypt(text) {
     decrypted += decipher.final('utf8');
     return decrypted;
   } catch (error) {
-    console.error('Decryption error:', error.message);
+    logger.error('Decryption error:', error.message);
     return null;
   }
 }

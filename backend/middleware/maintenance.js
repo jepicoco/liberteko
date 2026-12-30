@@ -1,5 +1,6 @@
 const { IpAutorisee, ParametresFront } = require('../models');
 const path = require('path');
+const logger = require('../utils/logger');
 
 /**
  * Obtenir la vraie IP du client (gestion des proxies)
@@ -116,7 +117,7 @@ const checkMaintenance = async (req, res, next) => {
     res.status(503).sendFile(path.join(__dirname, '../../frontend/maintenance.html'));
 
   } catch (error) {
-    console.error('Erreur middleware maintenance:', error);
+    logger.error('Erreur middleware maintenance:', error);
     // En cas d'erreur, laisser passer (fail-open pour ne pas bloquer le site)
     next();
   }

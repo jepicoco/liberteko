@@ -467,18 +467,31 @@ function selectProductTab(category) {
   renderProducts(category);
 }
 
+/** Un tarif est considere comme une adhesion si son libelle/description mentionne l'adhesion */
+function isTarifAdhesion(tarif) {
+  return /adh[ée]sion/i.test(`${tarif.libelle || ''} ${tarif.description || ''}`);
+}
+
 function renderProducts(category) {
   const container = document.getElementById('products-list');
   container.innerHTML = '';
 
   if (category === 'cotisation') {
-    state.tarifsCotisation.forEach(tarif => {
+    state.tarifsCotisation.filter(t => !isTarifAdhesion(t)).forEach(tarif => {
       const btn = createProductButton(tarif.libelle, tarif.montant_base, () => addCotisationToCart(tarif));
       container.appendChild(btn);
     });
   } else if (category === 'adhesion') {
-    // TODO: Charger les tarifs d'adhesion si disponibles
-    container.innerHTML = '<div style="text-align: center; color: var(--caisse-muted); padding: 20px;">Pas de tarifs d\'adhesion configures</div>';
+    // Tarifs d'adhesion a l'association : tarifs actifs dont le libelle ou la description mentionne l'adhesion
+    const tarifsAdhesion = state.tarifsCotisation.filter(isTarifAdhesion);
+    if (tarifsAdhesion.length === 0) {
+      container.innerHTML = '<div style="text-align: center; color: var(--caisse-muted); padding: 20px;">Pas de tarifs d\'adhesion configures<br><small>Creez un tarif dont le libelle contient « adhesion » (Parametres &gt; Tarifs)</small></div>';
+    } else {
+      tarifsAdhesion.forEach(tarif => {
+        const btn = createProductButton(tarif.libelle, tarif.montant_base, () => addCotisationToCart(tarif));
+        container.appendChild(btn);
+      });
+    }
   } else if (category === 'vente') {
     // Articles de vente divers
     const ventesTypes = [
@@ -1028,17 +1041,6 @@ function formatMoney(amount) {
   }).format(amount || 0).replace('€', 'EUR');
 }
 
-function formatDateTime(dateStr) {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('fr-FR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
 
 function formatTime(date) {
   if (!date) return '';

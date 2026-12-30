@@ -1,6 +1,9 @@
 const { ParametresStructure, Utilisateur, UtilisateurStructure, Structure } = require('../models');
 const { Op } = require('sequelize');
 const { canManageStructure, getAccessibleStructures, hasMinRole } = require('../middleware/structureContext');
+const logger = require('../utils/logger');
+const auditLogger = require('../utils/auditLogger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer les paramètres de la structure
@@ -20,10 +23,10 @@ exports.getParametres = async (req, res) => {
 
     res.json(parametres);
   } catch (error) {
-    console.error('Erreur lors de la récupération des paramètres:', error);
+    logger.error('Erreur lors de la récupération des paramètres:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des paramètres',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -44,10 +47,10 @@ exports.getParametresPublics = async (req, res) => {
 
     res.json(parametres.toPublicJSON());
   } catch (error) {
-    console.error('Erreur lors de la récupération des paramètres publics:', error);
+    logger.error('Erreur lors de la récupération des paramètres publics:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des paramètres publics',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -74,10 +77,10 @@ exports.updateParametres = async (req, res) => {
       parametres
     });
   } catch (error) {
-    console.error('Erreur lors de la mise à jour des paramètres:', error);
+    logger.error('Erreur lors de la mise à jour des paramètres:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour des paramètres',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -88,9 +91,9 @@ exports.updateParametres = async (req, res) => {
  */
 exports.uploadLogo = async (req, res) => {
   try {
-    // TODO: Implémenter l'upload de fichier avec multer
-    // Pour l'instant, on accepte juste un chemin/URL
-    const { logo } = req.body;
+    // Fichier envoyé en multipart (champ `logo`) ou URL fournie dans le corps JSON
+    const { publicUrl } = require('../middleware/uploadImage');
+    const logo = req.file ? publicUrl(req.file) : req.body.logo;
 
     if (!logo) {
       return res.status(400).json({
@@ -111,10 +114,10 @@ exports.uploadLogo = async (req, res) => {
       logo: parametres.logo
     });
   } catch (error) {
-    console.error('Erreur lors de l\'upload du logo:', error);
+    logger.error('Erreur lors de l\'upload du logo:', error);
     res.status(500).json({
       error: 'Erreur lors de l\'upload du logo',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -133,7 +136,7 @@ exports.getUtilisateurs = async (req, res) => {
     const accessibleStructureIds = accessibleStructures.map(s => s.id);
     const isGlobalAdmin = req.user.role === 'administrateur';
 
-    let where = {};
+    const where = {};
 
     if (role) {
       where.role = role;
@@ -229,10 +232,10 @@ exports.getUtilisateurs = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors de la récupération des utilisateurs:', error);
+    logger.error('Erreur lors de la récupération des utilisateurs:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des utilisateurs',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -305,7 +308,18 @@ exports.changerRole = async (req, res) => {
 
     await utilisateur.update(updateData);
 
-    // TODO: Log de l'audit - enregistrer qui a changé quel rôle/modules pour qui
+    // Audit : qui a changé quel rôle / quels modules, pour qui
+    auditLogger.roleChanged({
+      adminId: req.user?.id,
+      adminEmail: req.user?.email,
+      targetUserId: utilisateur.id,
+      targetEmail: utilisateur.email,
+      ancienRole,
+      nouveauRole: utilisateur.role,
+      anciensModules,
+      nouveauxModules: utilisateur.modules_autorises,
+      ip: req.ip
+    });
 
     res.json({
       message: role ? `Rôle changé de ${ancienRole} à ${role}` : 'Modules mis à jour',
@@ -319,10 +333,10 @@ exports.changerRole = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur lors du changement de rôle:', error);
+    logger.error('Erreur lors du changement de rôle:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de rôle',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -395,19 +409,19 @@ exports.resetPassword = async (req, res) => {
         email: utilisateur.email
       });
     } catch (emailError) {
-      console.error('Erreur envoi email:', emailError);
+      logger.error('Erreur envoi email:', emailError);
       // Le mot de passe a quand même été changé, on informe l'admin
       res.status(500).json({
         error: 'Mot de passe réinitialisé mais erreur d\'envoi d\'email',
-        message: emailError.message,
+        message: safeErrorMessage(emailError),
         tempPassword: tempPassword // On renvoie le mot de passe temporaire à l'admin en cas d'échec email
       });
     }
   } catch (error) {
-    console.error('Erreur lors de la réinitialisation du mot de passe:', error);
+    logger.error('Erreur lors de la réinitialisation du mot de passe:', error);
     res.status(500).json({
       error: 'Erreur lors de la réinitialisation du mot de passe',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -452,10 +466,10 @@ exports.getRoles = async (req, res) => {
 
     res.json(roles);
   } catch (error) {
-    console.error('Erreur lors de la récupération des rôles:', error);
+    logger.error('Erreur lors de la récupération des rôles:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des rôles',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -538,10 +552,10 @@ exports.getUtilisateurStructures = async (req, res) => {
         }))
     });
   } catch (error) {
-    console.error('Erreur getUtilisateurStructures:', error);
+    logger.error('Erreur getUtilisateurStructures:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des accès structure',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -631,10 +645,10 @@ exports.addUtilisateurStructure = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur addUtilisateurStructure:', error);
+    logger.error('Erreur addUtilisateurStructure:', error);
     res.status(500).json({
       error: 'Erreur lors de l\'ajout de l\'accès structure',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -708,10 +722,10 @@ exports.updateUtilisateurStructure = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur updateUtilisateurStructure:', error);
+    logger.error('Erreur updateUtilisateurStructure:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour de l\'accès structure',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -751,10 +765,10 @@ exports.deleteUtilisateurStructure = async (req, res) => {
       structure_id: parseInt(structureId)
     });
   } catch (error) {
-    console.error('Erreur deleteUtilisateurStructure:', error);
+    logger.error('Erreur deleteUtilisateurStructure:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression de l\'accès structure',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -768,10 +782,10 @@ exports.getMesStructures = async (req, res) => {
     const structures = await getAccessibleStructures(req.user);
     res.json(structures);
   } catch (error) {
-    console.error('Erreur getMesStructures:', error);
+    logger.error('Erreur getMesStructures:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des structures',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

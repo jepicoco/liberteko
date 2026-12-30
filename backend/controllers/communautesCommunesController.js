@@ -5,6 +5,7 @@
 
 const { CommunauteCommunes, CommunauteCommunesMembre, Commune, Structure, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
 
 /**
  * GET /api/communautes-communes
@@ -40,7 +41,7 @@ async function getAll(req, res) {
       data: communautes
     });
   } catch (error) {
-    console.error('[CommunautesCommunes] Erreur getAll:', error);
+    logger.error('[CommunautesCommunes] Erreur getAll:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la recuperation des communautes'
@@ -82,7 +83,7 @@ async function getById(req, res) {
       data: communaute
     });
   } catch (error) {
-    console.error('[CommunautesCommunes] Erreur getById:', error);
+    logger.error('[CommunautesCommunes] Erreur getById:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la recuperation'
@@ -148,7 +149,7 @@ async function create(req, res) {
     });
   } catch (error) {
     await t.rollback();
-    console.error('[CommunautesCommunes] Erreur create:', error);
+    logger.error('[CommunautesCommunes] Erreur create:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la creation'
@@ -233,7 +234,7 @@ async function update(req, res) {
     });
   } catch (error) {
     await t.rollback();
-    console.error('[CommunautesCommunes] Erreur update:', error);
+    logger.error('[CommunautesCommunes] Erreur update:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la modification'
@@ -263,7 +264,7 @@ async function remove(req, res) {
       message: 'Communaute desactivee'
     });
   } catch (error) {
-    console.error('[CommunautesCommunes] Erreur delete:', error);
+    logger.error('[CommunautesCommunes] Erreur delete:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la suppression'
@@ -317,7 +318,7 @@ async function addCommunes(req, res) {
       data: result
     });
   } catch (error) {
-    console.error('[CommunautesCommunes] Erreur addCommunes:', error);
+    logger.error('[CommunautesCommunes] Erreur addCommunes:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de l\'ajout des communes'
@@ -352,7 +353,7 @@ async function removeCommune(req, res) {
       message: 'Commune retiree de la communaute'
     });
   } catch (error) {
-    console.error('[CommunautesCommunes] Erreur removeCommune:', error);
+    logger.error('[CommunautesCommunes] Erreur removeCommune:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors du retrait de la commune'

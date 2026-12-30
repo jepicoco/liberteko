@@ -6,6 +6,7 @@
  */
 
 const { UtilisateurStructure, Structure } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Middleware pour extraire et valider le contexte structure
@@ -110,7 +111,7 @@ const structureContext = (options = {}) => {
 
       next();
     } catch (error) {
-      console.error('Erreur structureContext:', error);
+      logger.error('Erreur structureContext:', error);
       return res.status(500).json({
         error: 'Erreur serveur',
         message: 'Erreur lors de la verification de l\'acces structure'

@@ -5,6 +5,7 @@
 
 const jwt = require('jsonwebtoken');
 const { Utilisateur } = require('../models');
+const logger = require('../utils/logger');
 
 /**
  * Verifie que l'usager est authentifie via JWT
@@ -64,7 +65,7 @@ const authUsager = async (req, res, next) => {
       });
     }
 
-    console.error('Erreur auth usager:', error);
+    logger.error('Erreur auth usager:', error);
     return res.status(500).json({
       error: 'Erreur serveur',
       message: 'Erreur lors de la verification de l\'authentification'

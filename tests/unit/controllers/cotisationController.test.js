@@ -97,22 +97,15 @@ describe('cotisationController - getAllCotisations', () => {
 
     await cotisationController.getAllCotisations(req, res);
 
-    expect(Cotisation.findAll).toHaveBeenCalledWith({
+    expect(Cotisation.findAll).toHaveBeenCalledWith(expect.objectContaining({
       where: {},
-      include: [
-        {
-          model: Utilisateur,
-          as: 'utilisateur',
-          attributes: ['id', 'nom', 'prenom', 'email', 'code_barre']
-        },
-        {
-          model: TarifCotisation,
-          as: 'tarif',
-          attributes: ['id', 'libelle', 'type_periode', 'type_montant']
-        }
-      ],
+      include: expect.arrayContaining([
+        expect.objectContaining({ model: Utilisateur, as: 'utilisateur' }),
+        expect.objectContaining({ model: TarifCotisation, as: 'tarif' }),
+        expect.objectContaining({ as: 'structure' })
+      ]),
       order: [['created_at', 'DESC']]
-    });
+    }));
 
     expect(res.json).toHaveBeenCalledWith([
       expect.objectContaining({
@@ -174,9 +167,13 @@ describe('cotisationController - getAllCotisations', () => {
     expect(Cotisation.findAll).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          [Op.or]: expect.arrayContaining([
+          [Op.and]: expect.arrayContaining([
             expect.objectContaining({
-              periode_debut: expect.any(Object)
+              [Op.or]: expect.arrayContaining([
+                expect.objectContaining({
+                  periode_debut: expect.any(Object)
+                })
+              ])
             })
           ])
         })
@@ -224,12 +221,13 @@ describe('cotisationController - getCotisationById', () => {
 
     await cotisationController.getCotisationById(req, res);
 
-    expect(Cotisation.findByPk).toHaveBeenCalledWith('1', {
-      include: [
-        { model: Utilisateur, as: 'utilisateur' },
-        { model: TarifCotisation, as: 'tarif' }
-      ]
-    });
+    expect(Cotisation.findByPk).toHaveBeenCalledWith('1', expect.objectContaining({
+      include: expect.arrayContaining([
+        expect.objectContaining({ as: 'utilisateur' }),
+        expect.objectContaining({ as: 'tarif' }),
+        expect.objectContaining({ as: 'structure' })
+      ])
+    }));
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({

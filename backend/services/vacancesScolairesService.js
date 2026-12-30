@@ -9,6 +9,7 @@
 
 const axios = require('axios');
 const { FermetureExceptionnelle } = require('../models');
+const logger = require('../utils/logger');
 
 // URL de l'API OpenData Education Nationale
 const API_BASE_URL = 'https://data.education.gouv.fr/api/records/1.0/search/';
@@ -48,7 +49,7 @@ async function getVacancesScolaires(zone, anneeScolaire) {
     }).filter(v => v.date_debut && v.date_fin);
 
   } catch (error) {
-    console.error('Erreur API vacances scolaires:', error.message);
+    logger.error('Erreur API vacances scolaires:', error.message);
     throw new Error('Impossible de récupérer les vacances scolaires');
   }
 }
@@ -144,7 +145,7 @@ async function importerVacances(siteId, zone, anneeScolaire) {
     };
 
   } catch (error) {
-    console.error('Erreur import vacances:', error);
+    logger.error('Erreur import vacances:', error);
     return { success: false, message: error.message };
   }
 }

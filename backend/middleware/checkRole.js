@@ -2,18 +2,11 @@
  * Middleware pour contrôler l'accès basé sur les rôles utilisateurs et les modules
  */
 
-// Hiérarchie des rôles (mise à jour avec le rôle agent)
-const ROLE_HIERARCHY = {
-  'usager': 0,
-  'benevole': 1,
-  'agent': 2,
-  'gestionnaire': 3,
-  'comptable': 4,
-  'administrateur': 5
-};
+// Hiérarchie des rôles : source unique dans constants/roles.js
+const { ROLE_HIERARCHY } = require('../constants/roles');
 
-// Modules disponibles
-const MODULES = ['ludotheque', 'bibliotheque', 'filmotheque', 'discotheque'];
+// Modules disponibles : source unique dans constants/modules.js
+const { MODULES } = require('../constants/modules');
 
 // Mapping des modules vers leurs tables/préfixes
 const MODULE_MAPPING = {

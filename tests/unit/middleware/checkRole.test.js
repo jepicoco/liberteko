@@ -161,7 +161,7 @@ describe('checkRole Middleware', () => {
       expect(next).toHaveBeenCalled();
     });
 
-    it('devrait autoriser si modules_autorises est null', () => {
+    it('devrait refuser (deny by default) si modules_autorises est null', () => {
       const { req, res, next } = createMocks({
         id: 1,
         role: 'benevole',
@@ -171,10 +171,11 @@ describe('checkRole Middleware', () => {
 
       middleware(req, res, next);
 
-      expect(next).toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
     });
 
-    it('devrait autoriser si modules_autorises est vide', () => {
+    it('devrait refuser (deny by default) si modules_autorises est vide', () => {
       const { req, res, next } = createMocks({
         id: 1,
         role: 'benevole',
@@ -184,7 +185,8 @@ describe('checkRole Middleware', () => {
 
       middleware(req, res, next);
 
-      expect(next).toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
     });
 
     it('devrait autoriser si module dans la liste', () => {
@@ -253,8 +255,8 @@ describe('Helper Functions', () => {
       expect(getUserAllowedModules({ role: 'administrateur' })).toBeNull();
     });
 
-    it('devrait retourner null si modules_autorises vide', () => {
-      expect(getUserAllowedModules({ role: 'benevole', modules_autorises: [] })).toBeNull();
+    it('devrait retourner un tableau vide (deny by default) si modules_autorises vide', () => {
+      expect(getUserAllowedModules({ role: 'benevole', modules_autorises: [] })).toEqual([]);
     });
 
     it('devrait retourner la liste si definie', () => {

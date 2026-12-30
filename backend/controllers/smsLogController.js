@@ -1,5 +1,7 @@
 const { SmsLog, Utilisateur, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer tous les logs de SMS
@@ -104,10 +106,10 @@ exports.getAllSmsLogs = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur récupération logs SMS:', error);
+    logger.error('Erreur récupération logs SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -141,10 +143,10 @@ exports.getSmsLogById = async (req, res) => {
 
     res.json(data);
   } catch (error) {
-    console.error('Erreur récupération log SMS:', error);
+    logger.error('Erreur récupération log SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -265,10 +267,10 @@ exports.getSmsStatistics = async (req, res) => {
       parJour
     });
   } catch (error) {
-    console.error('Erreur récupération statistiques SMS:', error);
+    logger.error('Erreur récupération statistiques SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -301,10 +303,10 @@ exports.purgeOldLogs = async (req, res) => {
       count
     });
   } catch (error) {
-    console.error('Erreur purge logs SMS:', error);
+    logger.error('Erreur purge logs SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -338,10 +340,10 @@ exports.getTemplatesList = async (req, res) => {
 
     res.json(templates);
   } catch (error) {
-    console.error('Erreur récupération liste templates SMS:', error);
+    logger.error('Erreur récupération liste templates SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -375,10 +377,10 @@ exports.getProvidersList = async (req, res) => {
 
     res.json(providers);
   } catch (error) {
-    console.error('Erreur récupération liste providers SMS:', error);
+    logger.error('Erreur récupération liste providers SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -419,10 +421,10 @@ exports.updateSmsStatus = async (req, res) => {
       smsLog
     });
   } catch (error) {
-    console.error('Erreur mise à jour statut SMS:', error);
+    logger.error('Erreur mise à jour statut SMS:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

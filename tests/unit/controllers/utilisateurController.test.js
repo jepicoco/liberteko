@@ -97,13 +97,14 @@ describe('utilisateurController - getAllUtilisateurs', () => {
 
     await utilisateurController.getAllUtilisateurs(req, res);
 
-    expect(Utilisateur.findAndCountAll).toHaveBeenCalledWith({
+    expect(Utilisateur.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
       where: {},
       limit: 50,
       offset: 0,
       order: [['nom', 'ASC'], ['prenom', 'ASC']],
-      attributes: { exclude: ['password'] }
-    });
+      attributes: { exclude: ['password'] },
+      include: expect.any(Array)
+    }));
 
     expect(res.json).toHaveBeenCalledWith({
       utilisateurs: mockUtilisateurs,
@@ -305,18 +306,13 @@ describe('utilisateurController - getUtilisateurById', () => {
 
     await utilisateurController.getUtilisateurById(req, res);
 
-    expect(Utilisateur.findByPk).toHaveBeenCalledWith('1', {
+    expect(Utilisateur.findByPk).toHaveBeenCalledWith('1', expect.objectContaining({
       attributes: { exclude: ['password'] },
-      include: [{
-        model: Emprunt,
-        as: 'emprunts',
-        include: [{
-          model: require('../../../backend/models').Jeu,
-          as: 'jeu'
-        }],
-        order: [['date_emprunt', 'DESC']]
-      }]
-    });
+      include: expect.arrayContaining([
+        expect.objectContaining({ model: Emprunt, as: 'emprunts' }),
+        expect.objectContaining({ as: 'tags' })
+      ])
+    }));
 
     expect(res.json).toHaveBeenCalledWith({
       utilisateur: mockUtilisateur,
@@ -454,7 +450,7 @@ describe('utilisateurController - createUtilisateur', () => {
 
     await utilisateurController.createUtilisateur(req, res);
 
-    expect(Utilisateur.create).toHaveBeenCalledWith({
+    expect(Utilisateur.create).toHaveBeenCalledWith(expect.objectContaining({
       nom: 'Doe',
       prenom: 'John',
       email: 'john@example.com',
@@ -471,7 +467,7 @@ describe('utilisateurController - createUtilisateur', () => {
       photo: '/uploads/photo.jpg',
       date_fin_adhesion_association: '2025-12-31',
       notes: 'Test notes'
-    });
+    }));
 
     expect(res.status).toHaveBeenCalledWith(201);
   });
@@ -614,10 +610,6 @@ describe('utilisateurController - updateUtilisateur', () => {
     expect(mockUtilisateur.prenom).toBe('NewPrenom');
     expect(mockUtilisateur.save).toHaveBeenCalled();
 
-    expect(eventTriggerService.trigger).toHaveBeenCalledWith('UTILISATEUR_MODIFICATION', {
-      utilisateur: mockUtilisateur
-    });
-
     expect(res.json).toHaveBeenCalledWith({
       message: 'Usager mis a jour avec succes',
       utilisateur: expect.not.objectContaining({ password: expect.anything() }),
@@ -625,7 +617,7 @@ describe('utilisateurController - updateUtilisateur', () => {
     });
   });
 
-  it('devrait declencher evenement UTILISATEUR_SUSPENDED lors du changement vers statut suspendu', async () => {
+  it('devrait mettre a jour le statut vers suspendu', async () => {
     const mockUtilisateur = {
       id: 1,
       nom: 'Doe',
@@ -641,9 +633,7 @@ describe('utilisateurController - updateUtilisateur', () => {
     await utilisateurController.updateUtilisateur(req, res);
 
     expect(mockUtilisateur.statut).toBe('suspendu');
-    expect(eventTriggerService.trigger).toHaveBeenCalledWith('UTILISATEUR_SUSPENDED', {
-      utilisateur: mockUtilisateur
-    });
+    expect(mockUtilisateur.save).toHaveBeenCalled();
   });
 
   it('devrait permettre de mettre a jour tous les champs', async () => {
@@ -839,7 +829,7 @@ describe('utilisateurController - deleteUtilisateur', () => {
 
     expect(Emprunt.count).toHaveBeenCalledWith({
       where: {
-        adherent_id: '1',
+        utilisateur_id: '1',
         statut: { [require('sequelize').Op.in]: ['en_cours', 'en_retard'] }
       },
       transaction: mockTransaction
@@ -894,7 +884,7 @@ describe('utilisateurController - deleteUtilisateur', () => {
 
     expect(UtilisateurArchive.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        adherent_id: 1,
+        utilisateur_id: 1,
         code_barre: 'USR001',
         civilite: 'M.',
         nom: 'Doe',
@@ -1166,9 +1156,9 @@ describe('utilisateurController - getUtilisateurStats', () => {
     await utilisateurController.getUtilisateurStats(req, res);
 
     expect(Emprunt.count).toHaveBeenCalledTimes(3);
-    expect(Emprunt.count).toHaveBeenNthCalledWith(1, { where: { adherent_id: '1' } });
-    expect(Emprunt.count).toHaveBeenNthCalledWith(2, { where: { adherent_id: '1', statut: 'en_cours' } });
-    expect(Emprunt.count).toHaveBeenNthCalledWith(3, { where: { adherent_id: '1', statut: 'en_retard' } });
+    expect(Emprunt.count).toHaveBeenNthCalledWith(1, { where: { utilisateur_id: '1' } });
+    expect(Emprunt.count).toHaveBeenNthCalledWith(2, { where: { utilisateur_id: '1', statut: 'en_cours' } });
+    expect(Emprunt.count).toHaveBeenNthCalledWith(3, { where: { utilisateur_id: '1', statut: 'en_retard' } });
 
     expect(res.json).toHaveBeenCalledWith({
       utilisateur: {

@@ -442,7 +442,10 @@ describe('Middleware validate', () => {
         nom: 'Dupont',
         prenom: 'Jean',
         email: 'jean@example.com',
-        telephone: '+33 1 23 45 67 89'
+        telephone: '+33 1 23 45 67 89',
+        adresse: '1 rue de la Paix',
+        code_postal: '75001',
+        ville: 'Paris'
       });
 
       const result = await runValidations(schemas.utilisateur.create, req);
@@ -504,7 +507,7 @@ describe('Middleware validate', () => {
   describe('schemas.jeu.create', () => {
     it('devrait valider un jeu complet', async () => {
       const req = mockRequest({
-        nom: 'Catan',
+        titre: 'Catan',
         nb_joueurs_min: 3,
         nb_joueurs_max: 4,
         age_min: 10,
@@ -516,7 +519,7 @@ describe('Middleware validate', () => {
       expect(result.isEmpty()).toBe(true);
     });
 
-    it('devrait rejeter un nom manquant', async () => {
+    it('devrait rejeter un titre manquant', async () => {
       const req = mockRequest({
         nb_joueurs_min: 2
       });
@@ -524,12 +527,12 @@ describe('Middleware validate', () => {
       const result = await runValidations(schemas.jeu.create, req);
       expect(result.isEmpty()).toBe(false);
       const errors = result.array();
-      expect(errors.some(e => e.path === 'nom')).toBe(true);
+      expect(errors.some(e => e.path === 'titre')).toBe(true);
     });
 
     it('devrait rejeter un nombre de joueurs negatif', async () => {
       const req = mockRequest({
-        nom: 'Catan',
+        titre: 'Catan',
         nb_joueurs_min: -1
       });
 
@@ -541,7 +544,7 @@ describe('Middleware validate', () => {
 
     it('devrait accepter age_min de 0', async () => {
       const req = mockRequest({
-        nom: 'Jeu Bebe',
+        titre: 'Jeu Bebe',
         age_min: 0
       });
 

@@ -241,6 +241,9 @@ const ArticleSortieModel = require('./ArticleSortie');
 // Import Import ISO (import livres BDP)
 const ImportSessionModel = require('./ImportSession');
 const LotBDPModel = require('./LotBDP');
+const MouvementStockModel = require('./MouvementStock');
+const InventaireSessionModel = require('./InventaireSession');
+const InventaireScanModel = require('./InventaireScan');
 
 // Import Foyers et relations familiales etendues
 const FoyerModel = require('./Foyer');
@@ -487,6 +490,9 @@ const ArticleSortie = ArticleSortieModel(sequelize);
 // Initialize Import ISO (import livres BDP)
 const ImportSession = ImportSessionModel(sequelize);
 const LotBDP = LotBDPModel(sequelize);
+const MouvementStock = MouvementStockModel(sequelize);
+const InventaireSession = InventaireSessionModel(sequelize);
+const InventaireScan = InventaireScanModel(sequelize);
 
 // Initialize Foyers et relations familiales etendues
 const Foyer = FoyerModel(sequelize);
@@ -678,6 +684,9 @@ const models = {
   // Import ISO (import livres BDP)
   ImportSession,
   LotBDP,
+  MouvementStock,
+  InventaireSession,
+  InventaireScan,
 
   // Foyers et relations familiales etendues
   Foyer,
@@ -897,6 +906,9 @@ module.exports = {
   // Import ISO (import livres BDP)
   ImportSession,
   LotBDP,
+  MouvementStock,
+  InventaireSession,
+  InventaireScan,
   // Foyers et relations familiales etendues
   Foyer,
   MembreFoyer

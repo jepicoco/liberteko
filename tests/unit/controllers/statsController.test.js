@@ -101,14 +101,14 @@ describe('statsController - Helpers checkRole', () => {
       expect(getUserAllowedModules(user)).toBeNull();
     });
 
-    it('devrait retourner null si modules_autorises est null', () => {
+    it('devrait retourner un tableau vide (deny by default) si modules_autorises est null', () => {
       const user = { role: 'benevole', modules_autorises: null };
-      expect(getUserAllowedModules(user)).toBeNull();
+      expect(getUserAllowedModules(user)).toEqual([]);
     });
 
-    it('devrait retourner null si modules_autorises est vide', () => {
+    it('devrait retourner un tableau vide (deny by default) si modules_autorises est vide', () => {
       const user = { role: 'benevole', modules_autorises: [] };
-      expect(getUserAllowedModules(user)).toBeNull();
+      expect(getUserAllowedModules(user)).toEqual([]);
     });
 
     it('devrait retourner la liste des modules autorises', () => {
@@ -128,14 +128,14 @@ describe('statsController - Helpers checkRole', () => {
       expect(hasModuleAccess(user, 'bibliotheque')).toBe(true);
     });
 
-    it('devrait retourner true si modules_autorises est null (acces total)', () => {
+    it('devrait retourner false si modules_autorises est null (deny by default)', () => {
       const user = { role: 'benevole', modules_autorises: null };
-      expect(hasModuleAccess(user, 'ludotheque')).toBe(true);
+      expect(hasModuleAccess(user, 'ludotheque')).toBe(false);
     });
 
-    it('devrait retourner true si modules_autorises est vide (acces total)', () => {
+    it('devrait retourner false si modules_autorises est vide (deny by default)', () => {
       const user = { role: 'benevole', modules_autorises: [] };
-      expect(hasModuleAccess(user, 'filmotheque')).toBe(true);
+      expect(hasModuleAccess(user, 'filmotheque')).toBe(false);
     });
 
     it('devrait retourner true si le module est dans la liste autorisee', () => {
@@ -215,10 +215,10 @@ describe('statsController - Logique metier', () => {
       expect(result).toEqual(['ludotheque']);
     });
 
-    it('devrait retourner tous les modules si modules_autorises est vide', () => {
+    it('ne devrait retourner aucun module si modules_autorises est vide (deny by default)', () => {
       const user = { role: 'benevole', modules_autorises: [] };
       const result = getAccessibleModules(user);
-      expect(result).toEqual(MODULES);
+      expect(result).toEqual([]);
     });
   });
 

@@ -7,6 +7,7 @@ const frequentationService = require('../services/frequentationService');
 const { ApiKey, Site, TabletPairingToken } = require('../models');
 const QRCode = require('qrcode');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // =====================================
 // QUESTIONNAIRES
@@ -32,7 +33,7 @@ exports.getQuestionnaires = async (req, res) => {
     res.json(questionnaires);
   } catch (error) {
     logger.error('Erreur getQuestionnaires:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -49,7 +50,7 @@ exports.getQuestionnaire = async (req, res) => {
     res.json(questionnaire);
   } catch (error) {
     logger.error('Erreur getQuestionnaire:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -63,7 +64,7 @@ exports.createQuestionnaire = async (req, res) => {
     res.status(201).json(questionnaire);
   } catch (error) {
     logger.error('Erreur createQuestionnaire:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -80,7 +81,7 @@ exports.updateQuestionnaire = async (req, res) => {
     if (error.message === 'Questionnaire non trouve') {
       return res.status(404).json({ message: error.message });
     }
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -97,7 +98,7 @@ exports.deleteQuestionnaire = async (req, res) => {
     if (error.message === 'Questionnaire non trouve') {
       return res.status(404).json({ message: error.message });
     }
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -115,7 +116,7 @@ exports.getCommunesFavorites = async (req, res) => {
     res.json(favorites);
   } catch (error) {
     logger.error('Erreur getCommunesFavorites:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -140,7 +141,7 @@ exports.updateCommunesFavorites = async (req, res) => {
     res.json(favorites);
   } catch (error) {
     logger.error('Erreur updateCommunesFavorites:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -159,7 +160,7 @@ exports.toggleCommunePin = async (req, res) => {
     res.json(favorite);
   } catch (error) {
     logger.error('Erreur toggleCommunePin:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -174,7 +175,7 @@ exports.reorderCommunes = async (req, res) => {
     res.json({ message: 'Ordre mis a jour' });
   } catch (error) {
     logger.error('Erreur reorderCommunes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -195,7 +196,7 @@ exports.getTablettes = async (req, res) => {
     res.json(questionnaire.tablettesLiees || []);
   } catch (error) {
     logger.error('Erreur getTablettes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -223,7 +224,7 @@ exports.linkTablet = async (req, res) => {
     res.status(201).json(liaison);
   } catch (error) {
     logger.error('Erreur linkTablet:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -237,7 +238,7 @@ exports.unlinkTablet = async (req, res) => {
     res.json({ message: 'Tablette deliee' });
   } catch (error) {
     logger.error('Erreur unlinkTablet:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -316,7 +317,7 @@ exports.generateQRCode = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur generateQRCode:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -399,7 +400,7 @@ exports.getStatistiques = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur getStatistiques:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -447,7 +448,7 @@ exports.exportStatistiques = async (req, res) => {
     }
   } catch (error) {
     logger.error('Erreur exportStatistiques:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -502,7 +503,7 @@ exports.getEnregistrements = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur getEnregistrements:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -523,6 +524,6 @@ exports.deleteEnregistrement = async (req, res) => {
     res.json({ message: 'Enregistrement supprime' });
   } catch (error) {
     logger.error('Erreur deleteEnregistrement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };

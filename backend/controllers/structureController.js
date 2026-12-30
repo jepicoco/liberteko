@@ -21,6 +21,8 @@ const {
   sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Liste toutes les structures
@@ -96,8 +98,8 @@ exports.getAll = async (req, res) => {
 
     res.json(structuresWithStats);
   } catch (error) {
-    console.error('Erreur getAll structures:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getAll structures:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -159,8 +161,8 @@ exports.getById = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Erreur getById structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getById structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -263,8 +265,8 @@ exports.create = async (req, res) => {
     res.status(201).json(createdStructure);
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur create structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur create structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -334,8 +336,8 @@ exports.update = async (req, res) => {
 
     res.json(updatedStructure);
   } catch (error) {
-    console.error('Erreur update structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur update structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -369,8 +371,8 @@ exports.delete = async (req, res) => {
     await structure.destroy();
     res.json({ message: 'Structure supprimee' });
   } catch (error) {
-    console.error('Erreur delete structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur delete structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -389,8 +391,8 @@ exports.toggle = async (req, res) => {
     await structure.update({ actif: !structure.actif });
     res.json({ actif: structure.actif, message: structure.actif ? 'Structure activee' : 'Structure desactivee' });
   } catch (error) {
-    console.error('Erreur toggle structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur toggle structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -416,8 +418,8 @@ exports.getParametresFront = async (req, res) => {
 
     res.json(params);
   } catch (error) {
-    console.error('Erreur getParametresFront:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getParametresFront:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -443,8 +445,8 @@ exports.updateParametresFront = async (req, res) => {
 
     res.json(params);
   } catch (error) {
-    console.error('Erreur updateParametresFront:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur updateParametresFront:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -477,8 +479,8 @@ exports.getUtilisateurs = async (req, res) => {
 
     res.json(acces);
   } catch (error) {
-    console.error('Erreur getUtilisateurs structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur getUtilisateurs structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -528,8 +530,8 @@ exports.addUtilisateur = async (req, res) => {
       res.status(201).json(acces);
     }
   } catch (error) {
-    console.error('Erreur addUtilisateur structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur addUtilisateur structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -552,8 +554,8 @@ exports.removeUtilisateur = async (req, res) => {
     await acces.update({ actif: false, date_fin: new Date() });
     res.json({ message: 'Acces retire' });
   } catch (error) {
-    console.error('Erreur removeUtilisateur structure:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur removeUtilisateur structure:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -576,7 +578,7 @@ exports.updateUtilisateurAcces = async (req, res) => {
     await acces.update({ role_structure, date_debut, date_fin, actif });
     res.json(acces);
   } catch (error) {
-    console.error('Erreur updateUtilisateurAcces:', error);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    logger.error('Erreur updateUtilisateurAcces:', error);
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };

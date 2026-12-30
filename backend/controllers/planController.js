@@ -21,6 +21,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // ============================================
 // PLANS
@@ -925,7 +926,7 @@ exports.getArticlesElement = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur getArticlesElement:', error);
-    res.status(500).json({ error: 'Erreur lors de la recuperation des articles', details: error.message });
+    res.status(500).json({ error: 'Erreur lors de la recuperation des articles', details: safeErrorMessage(error) });
   }
 };
 

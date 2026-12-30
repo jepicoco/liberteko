@@ -1,5 +1,6 @@
 const { IpAutorisee, ParametresFront } = require('../models');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 /**
  * Obtenir la vraie IP du client (gestion des proxies)
@@ -30,7 +31,7 @@ exports.getAll = async (req, res) => {
       ip_actuelle: getClientIp(req)
     });
   } catch (error) {
-    console.error('Erreur getAll IPs:', error);
+    logger.error('Erreur getAll IPs:', error);
     res.status(500).json({ message: 'Erreur serveur' });
   }
 };
@@ -49,7 +50,7 @@ exports.create = async (req, res) => {
     const ip = await IpAutorisee.ajouterIp(adresse_ip, 'admin', commentaire);
     res.status(201).json(ip);
   } catch (error) {
-    console.error('Erreur create IP:', error);
+    logger.error('Erreur create IP:', error);
     if (error.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({ message: 'Cette IP est déjà enregistrée' });
     }
@@ -68,7 +69,7 @@ exports.addCurrentIp = async (req, res) => {
     const ip = await IpAutorisee.ajouterIp(adresse_ip, 'admin', commentaire);
     res.status(201).json(ip);
   } catch (error) {
-    console.error('Erreur addCurrentIp:', error);
+    logger.error('Erreur addCurrentIp:', error);
     res.status(500).json({ message: 'Erreur serveur' });
   }
 };
@@ -92,7 +93,7 @@ exports.update = async (req, res) => {
     await ip.save();
     res.json(ip);
   } catch (error) {
-    console.error('Erreur update IP:', error);
+    logger.error('Erreur update IP:', error);
     res.status(500).json({ message: 'Erreur serveur' });
   }
 };
@@ -112,7 +113,7 @@ exports.delete = async (req, res) => {
     await ip.destroy();
     res.json({ message: 'IP supprimée' });
   } catch (error) {
-    console.error('Erreur delete IP:', error);
+    logger.error('Erreur delete IP:', error);
     res.status(500).json({ message: 'Erreur serveur' });
   }
 };
@@ -133,7 +134,7 @@ exports.toggle = async (req, res) => {
     await ip.save();
     res.json(ip);
   } catch (error) {
-    console.error('Erreur toggle IP:', error);
+    logger.error('Erreur toggle IP:', error);
     res.status(500).json({ message: 'Erreur serveur' });
   }
 };
@@ -151,7 +152,7 @@ exports.updateAutoriserLocales = async (req, res) => {
 
     res.json({ autoriser_ip_locales: parametres.autoriser_ip_locales });
   } catch (error) {
-    console.error('Erreur updateAutoriserLocales:', error);
+    logger.error('Erreur updateAutoriserLocales:', error);
     res.status(500).json({ message: 'Erreur serveur' });
   }
 };
@@ -222,7 +223,7 @@ exports.triforceUnlock = async (req, res) => {
       message: 'The Triforce has chosen you'
     });
   } catch (error) {
-    console.error('Erreur triforceUnlock:', error);
+    logger.error('Erreur triforceUnlock:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };

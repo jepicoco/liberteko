@@ -1,5 +1,6 @@
 const { EcritureComptable, ParametresStructure, ConfigurationExportComptable } = require('../models');
 const ExportComptableService = require('../services/exportComptableService');
+const logger = require('../utils/logger');
 
 /**
  * Controller pour les exports comptables
@@ -29,7 +30,7 @@ class ExportComptableController {
         }))
       });
     } catch (error) {
-      console.error('Erreur lors de la recuperation des formats:', error);
+      logger.error('Erreur lors de la recuperation des formats:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation des formats',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -54,7 +55,7 @@ class ExportComptableController {
 
       res.json(config);
     } catch (error) {
-      console.error('Erreur lors de la recuperation de la configuration:', error);
+      logger.error('Erreur lors de la recuperation de la configuration:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation de la configuration',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -104,7 +105,7 @@ class ExportComptableController {
         config
       });
     } catch (error) {
-      console.error('Erreur lors de la mise a jour:', error);
+      logger.error('Erreur lors de la mise a jour:', error);
       res.status(500).json({
         error: 'Erreur lors de la mise a jour',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -177,7 +178,7 @@ class ExportComptableController {
 
       res.send(result.buffer);
     } catch (error) {
-      console.error('Erreur lors de l\'export:', error);
+      logger.error('Erreur lors de l\'export:', error);
       res.status(500).json({
         error: 'Erreur lors de l\'export',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -214,7 +215,7 @@ class ExportComptableController {
       const stats = await ExportComptableService.getStatistiquesExercice(exerciceNum, structureId);
       res.json(stats);
     } catch (error) {
-      console.error('Erreur lors de la recuperation des statistiques:', error);
+      logger.error('Erreur lors de la recuperation des statistiques:', error);
       res.status(500).json({
         error: 'Erreur lors de la recuperation des statistiques',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -408,7 +409,7 @@ class ExportComptableController {
       // Envoyer le fichier
       res.send(contenuFEC);
     } catch (error) {
-      console.error('Erreur lors de l\'export FEC:', error);
+      logger.error('Erreur lors de l\'export FEC:', error);
       res.status(500).json({
         error: 'Erreur lors de la génération du fichier FEC',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -489,7 +490,7 @@ class ExportComptableController {
         }))
       });
     } catch (error) {
-      console.error('Erreur lors de la récupération des statistiques:', error);
+      logger.error('Erreur lors de la récupération des statistiques:', error);
       res.status(500).json({
         error: 'Erreur lors de la récupération des statistiques',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -539,7 +540,7 @@ class ExportComptableController {
         }))
       });
     } catch (error) {
-      console.error('Erreur lors de la récupération des exercices:', error);
+      logger.error('Erreur lors de la récupération des exercices:', error);
       res.status(500).json({
         error: 'Erreur lors de la récupération des exercices',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined

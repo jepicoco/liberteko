@@ -26,6 +26,8 @@ const marcParserService = require('../services/marcParserService');
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Trouve ou cree un element dans une table de reference
@@ -419,7 +421,7 @@ const uploadISO = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur upload ISO:', error);
+    logger.error('Erreur upload ISO:', error);
 
     if (req.file) {
       fs.unlink(req.file.path, () => {});
@@ -427,7 +429,7 @@ const uploadISO = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -494,10 +496,10 @@ const previewImport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur preview import:', error);
+    logger.error('Erreur preview import:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -587,10 +589,10 @@ const resolveConflicts = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur resolution conflits:', error);
+    logger.error('Erreur resolution conflits:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -648,10 +650,13 @@ const confirmImport = async (req, res) => {
     for (let i = 0; i < livresValides.length; i++) {
       const dto = livresValides[i];
 
+      // Déclaré hors transaction : utilisé ensuite pour l'événement de progression
+      let existing = null;
+
       try {
         await sequelize.transaction(async (t) => {
           // Chercher un livre existant (par ISBN)
-          let existing = null;
+          existing = null;
           if (dto.isbn) {
             existing = await Livre.findOne({
               where: { isbn: dto.isbn },
@@ -765,7 +770,7 @@ const confirmImport = async (req, res) => {
     res.end();
 
   } catch (error) {
-    console.error('Erreur confirmation import:', error);
+    logger.error('Erreur confirmation import:', error);
     sendEvent('error', { message: error.message });
     res.end();
   }
@@ -821,10 +826,10 @@ const getImportHistory = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur historique import:', error);
+    logger.error('Erreur historique import:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -861,10 +866,10 @@ const cancelImport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur annulation import:', error);
+    logger.error('Erreur annulation import:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -919,10 +924,10 @@ const getLotsBDP = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur liste lots BDP:', error);
+    logger.error('Erreur liste lots BDP:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -945,30 +950,39 @@ const marquerLotRetourne = async (req, res) => {
       });
     }
 
-    await lot.marquerRetourne(nb_exemplaires_retournes);
-
-    // Mettre a jour le statut des exemplaires du lot
-    await ExemplaireLivre.update(
-      { statut: 'retourne_bdp' },
-      { where: { lot_bdp_id: lot.id } }
-    );
+    // Retour via le service de stock : exemplaires sortis + mouvements traces
+    const lotBDPService = require('../services/lotBDPService');
+    const result = await lotBDPService.retourner(lot.id, {
+      userId: req.user?.id,
+      structureId: req.structureId || null,
+      nb_exemplaires_retournes,
+      forcer: Boolean(req.body.forcer)
+    });
 
     res.json({
       success: true,
       lot: {
-        id: lot.id,
-        numero_lot: lot.numero_lot,
-        retourne: lot.retourne,
-        date_retour_effectif: lot.date_retour_effectif,
-        nb_exemplaires_retournes: lot.nb_exemplaires_retournes
-      }
+        id: result.lot.id,
+        numero_lot: result.lot.numero_lot,
+        retourne: result.lot.retourne,
+        date_retour_effectif: result.lot.date_retour_effectif,
+        nb_exemplaires_retournes: result.lot.nb_exemplaires_retournes
+      },
+      nb_sortis: result.nb_sortis,
+      exemplaires_empruntes: result.exemplaires_empruntes
     });
 
   } catch (error) {
-    console.error('Erreur marquage retour lot:', error);
+    if (error.status === 409 && error.details) {
+      return res.status(409).json({ error: error.message, exemplaires_empruntes: error.details });
+    }
+    if (error.status && error.status < 500) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    logger.error('Erreur marquage retour lot:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -1003,10 +1017,10 @@ const getLotsBDPStats = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur stats lots BDP:', error);
+    logger.error('Erreur stats lots BDP:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

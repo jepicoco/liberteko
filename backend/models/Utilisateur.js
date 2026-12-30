@@ -1,7 +1,9 @@
 const { DataTypes } = require('sequelize');
+const { ROLES } = require('../constants/roles');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 /**
  * Calculate the default date_fin_adhesion_association
@@ -67,7 +69,7 @@ module.exports = (sequelize) => {
       type: DataTypes.STRING(20),
       allowNull: true,
       validate: {
-        is: /^[\d\s\-\+\(\)]+$/
+        is: /^[\d\s\-+()]+$/
       }
     },
     adresse: {
@@ -140,7 +142,7 @@ module.exports = (sequelize) => {
       comment: 'Date de fin d\'adhesion a l\'association (31/08 de l\'annee academique)'
     },
     role: {
-      type: DataTypes.ENUM('usager', 'benevole', 'agent', 'gestionnaire', 'comptable', 'administrateur'),
+      type: DataTypes.ENUM(...ROLES),
       allowNull: false,
       defaultValue: 'usager',
       comment: 'Role de l\'utilisateur dans le systeme. Hierarchie: usager(0) < benevole(1) < agent(2) < gestionnaire(3) < comptable(4) < administrateur(5)'
@@ -306,7 +308,7 @@ module.exports = (sequelize) => {
             const codeBarreService = require('../services/codeBarreService');
             await codeBarreService.assignCode('utilisateur', utilisateur.code_barre, utilisateur.id);
           } catch (err) {
-            console.warn(`Avertissement assignation code-barre utilisateur: ${err.message}`);
+            logger.warn(`Avertissement assignation code-barre utilisateur: ${err.message}`);
           }
         }
       },

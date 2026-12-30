@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const logger = require('../utils/logger');
 
 module.exports = (sequelize) => {
   const ConfigurationSMS = sequelize.define('ConfigurationSMS', {
@@ -232,7 +233,7 @@ module.exports = (sequelize) => {
         unlimited: result.unlimited
       };
     } catch (error) {
-      console.error('Erreur lors de l\'actualisation des crédits:', error);
+      logger.error('Erreur lors de l\'actualisation des crédits:', error);
       throw error;
     }
   };

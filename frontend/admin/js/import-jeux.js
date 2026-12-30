@@ -436,8 +436,4 @@ function truncate(str, maxLength) {
   return str.length > maxLength ? str.substring(0, maxLength) + '...' : str;
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
+

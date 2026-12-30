@@ -16,6 +16,8 @@ const {
   Jeu
 } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // ========================================
 // Helpers génériques
@@ -67,8 +69,8 @@ function createCrudController(Model, options = {}) {
           offset: queryOptions.offset
         });
       } catch (error) {
-        console.error(`Erreur getAll ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur getAll ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     },
 
@@ -81,8 +83,8 @@ function createCrudController(Model, options = {}) {
         }
         res.json(item);
       } catch (error) {
-        console.error(`Erreur getById ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur getById ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     },
 
@@ -98,8 +100,8 @@ function createCrudController(Model, options = {}) {
             message: `Un élément avec ce nom existe déjà`
           });
         }
-        console.error(`Erreur create ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur create ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     },
 
@@ -119,8 +121,8 @@ function createCrudController(Model, options = {}) {
             message: `Un élément avec ce nom existe déjà`
           });
         }
-        console.error(`Erreur update ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur update ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     },
 
@@ -140,8 +142,8 @@ function createCrudController(Model, options = {}) {
             message: `Impossible de supprimer: cet élément est utilisé par des jeux`
           });
         }
-        console.error(`Erreur delete ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur delete ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     },
 
@@ -155,8 +157,8 @@ function createCrudController(Model, options = {}) {
         await item.update({ actif: !item.actif });
         res.json(item);
       } catch (error) {
-        console.error(`Erreur toggleActif ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur toggleActif ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     },
 
@@ -179,8 +181,8 @@ function createCrudController(Model, options = {}) {
 
         res.json(items);
       } catch (error) {
-        console.error(`Erreur search ${Model.name}:`, error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        logger.error(`Erreur search ${Model.name}:`, error);
+        res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
       }
     }
   };
@@ -246,8 +248,8 @@ const getStats = async (req, res) => {
              editeursCount + auteursCount + illustrateursCount + gammesCount + emplacementsCount
     });
   } catch (error) {
-    console.error('Erreur getStats:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Erreur getStats:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 

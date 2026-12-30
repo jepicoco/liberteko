@@ -5,6 +5,7 @@
 
 const { Site, CompteBancaire, HoraireOuverture, FermetureExceptionnelle, ParametresCalendrier } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
 
 /**
  * Récupérer tous les sites
@@ -35,7 +36,7 @@ exports.getAll = async (req, res) => {
 
     res.json(sites);
   } catch (error) {
-    console.error('Erreur getAll sites:', error);
+    logger.error('Erreur getAll sites:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des sites' });
   }
 };
@@ -73,7 +74,7 @@ exports.getById = async (req, res) => {
 
     res.json(site);
   } catch (error) {
-    console.error('Erreur getById site:', error);
+    logger.error('Erreur getById site:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération du site' });
   }
 };
@@ -119,7 +120,7 @@ exports.create = async (req, res) => {
 
     res.status(201).json(site);
   } catch (error) {
-    console.error('Erreur create site:', error);
+    logger.error('Erreur create site:', error);
     res.status(500).json({ error: 'Erreur lors de la création du site' });
   }
 };
@@ -148,7 +149,7 @@ exports.update = async (req, res) => {
     await site.update(updates);
     res.json(site);
   } catch (error) {
-    console.error('Erreur update site:', error);
+    logger.error('Erreur update site:', error);
     res.status(500).json({ error: 'Erreur lors de la mise à jour du site' });
   }
 };
@@ -169,7 +170,7 @@ exports.delete = async (req, res) => {
     await site.update({ actif: false });
     res.json({ message: 'Site désactivé avec succès' });
   } catch (error) {
-    console.error('Erreur delete site:', error);
+    logger.error('Erreur delete site:', error);
     res.status(500).json({ error: 'Erreur lors de la suppression du site' });
   }
 };
@@ -194,7 +195,7 @@ exports.reorder = async (req, res) => {
 
     res.json({ message: 'Ordre mis à jour' });
   } catch (error) {
-    console.error('Erreur reorder sites:', error);
+    logger.error('Erreur reorder sites:', error);
     res.status(500).json({ error: 'Erreur lors du réordonnement' });
   }
 };
@@ -215,7 +216,7 @@ exports.getHoraires = async (req, res) => {
 
     res.json(horaires);
   } catch (error) {
-    console.error('Erreur getHoraires:', error);
+    logger.error('Erreur getHoraires:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des horaires' });
   }
 };
@@ -250,7 +251,7 @@ exports.addHoraire = async (req, res) => {
 
     res.status(201).json(horaire);
   } catch (error) {
-    console.error('Erreur addHoraire:', error);
+    logger.error('Erreur addHoraire:', error);
     res.status(500).json({ error: 'Erreur lors de l\'ajout du créneau' });
   }
 };
@@ -274,7 +275,7 @@ exports.updateHoraire = async (req, res) => {
     await horaire.update(updates);
     res.json(horaire);
   } catch (error) {
-    console.error('Erreur updateHoraire:', error);
+    logger.error('Erreur updateHoraire:', error);
     res.status(500).json({ error: 'Erreur lors de la mise à jour du créneau' });
   }
 };
@@ -297,7 +298,7 @@ exports.deleteHoraire = async (req, res) => {
     await horaire.destroy();
     res.json({ message: 'Créneau supprimé' });
   } catch (error) {
-    console.error('Erreur deleteHoraire:', error);
+    logger.error('Erreur deleteHoraire:', error);
     res.status(500).json({ error: 'Erreur lors de la suppression du créneau' });
   }
 };
@@ -338,7 +339,7 @@ exports.setHoraires = async (req, res) => {
 
     res.json(nouveauxHoraires);
   } catch (error) {
-    console.error('Erreur setHoraires:', error);
+    logger.error('Erreur setHoraires:', error);
     res.status(500).json({ error: 'Erreur lors de la mise à jour des horaires' });
   }
 };
@@ -378,7 +379,7 @@ exports.getFermetures = async (req, res) => {
 
     res.json(fermetures);
   } catch (error) {
-    console.error('Erreur getFermetures:', error);
+    logger.error('Erreur getFermetures:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des fermetures' });
   }
 };
@@ -407,7 +408,7 @@ exports.addFermeture = async (req, res) => {
 
     res.status(201).json(fermeture);
   } catch (error) {
-    console.error('Erreur addFermeture:', error);
+    logger.error('Erreur addFermeture:', error);
     res.status(500).json({ error: 'Erreur lors de l\'ajout de la fermeture' });
   }
 };
@@ -427,7 +428,7 @@ exports.deleteFermeture = async (req, res) => {
     await fermeture.destroy();
     res.json({ message: 'Fermeture supprimée' });
   } catch (error) {
-    console.error('Erreur deleteFermeture:', error);
+    logger.error('Erreur deleteFermeture:', error);
     res.status(500).json({ error: 'Erreur lors de la suppression' });
   }
 };
@@ -519,7 +520,7 @@ exports.isOpen = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erreur isOpen:', error);
+    logger.error('Erreur isOpen:', error);
     res.status(500).json({ error: 'Erreur lors de la vérification' });
   }
 };

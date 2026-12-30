@@ -5,6 +5,7 @@
 
 const eanLookupService = require('../services/eanLookupService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Recherche par code EAN/ISBN
@@ -31,7 +32,7 @@ const lookupByCode = async (req, res) => {
     logger.error('[EAN Lookup] Error:', error.message);
     res.status(500).json({
       error: 'Erreur lors de la recherche',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -61,7 +62,7 @@ const lookupByTitle = async (req, res) => {
     logger.error('[Title Lookup] Error:', error.message);
     res.status(500).json({
       error: 'Erreur lors de la recherche',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -97,7 +98,7 @@ const searchTitleMultiple = async (req, res) => {
     logger.error('[Title Search Multiple] Error:', error.message);
     res.status(500).json({
       error: 'Erreur lors de la recherche',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -139,7 +140,7 @@ const search = async (req, res) => {
     logger.error('[Search] Error:', error.message);
     res.status(500).json({
       error: 'Erreur lors de la recherche',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -168,7 +169,7 @@ const detectCode = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       error: 'Erreur lors de la detection',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -182,7 +183,7 @@ const getCacheStats = async (req, res) => {
     const stats = eanLookupService.getCacheStats();
     res.json(stats);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -195,7 +196,7 @@ const clearCache = async (req, res) => {
     eanLookupService.clearCache();
     res.json({ message: 'Cache vide' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -210,7 +211,7 @@ const getProviders = async (req, res) => {
     res.json({ providers });
   } catch (error) {
     logger.error('[Providers] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeErrorMessage(error) });
   }
 };
 
@@ -239,7 +240,7 @@ const searchGet = async (req, res) => {
     logger.error('[Search GET] Error:', error.message);
     res.status(500).json({
       error: 'Erreur lors de la recherche',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };

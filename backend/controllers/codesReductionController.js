@@ -1,4 +1,6 @@
 const { CodeReduction } = require('../models');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer tous les codes de réduction
@@ -7,7 +9,7 @@ exports.getAllCodes = async (req, res) => {
   try {
     const { actif } = req.query;
 
-    let where = {};
+    const where = {};
 
     if (actif !== undefined) {
       where.actif = actif === 'true';
@@ -20,10 +22,10 @@ exports.getAllCodes = async (req, res) => {
 
     res.json(codes);
   } catch (error) {
-    console.error('Erreur lors de la récupération des codes de réduction:', error);
+    logger.error('Erreur lors de la récupération des codes de réduction:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des codes de réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -45,10 +47,10 @@ exports.getCodeById = async (req, res) => {
 
     res.json(code);
   } catch (error) {
-    console.error('Erreur lors de la récupération du code de réduction:', error);
+    logger.error('Erreur lors de la récupération du code de réduction:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération du code de réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -93,10 +95,10 @@ exports.verifierCode = async (req, res) => {
       code: codeReduction
     });
   } catch (error) {
-    console.error('Erreur lors de la vérification du code:', error);
+    logger.error('Erreur lors de la vérification du code:', error);
     res.status(500).json({
       error: 'Erreur lors de la vérification du code',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -142,10 +144,10 @@ exports.calculerReduction = async (req, res) => {
       calcul
     });
   } catch (error) {
-    console.error('Erreur lors du calcul de la réduction:', error);
+    logger.error('Erreur lors du calcul de la réduction:', error);
     res.status(500).json({
       error: 'Erreur lors du calcul de la réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -218,10 +220,10 @@ exports.createCode = async (req, res) => {
 
     res.status(201).json(codeReduction);
   } catch (error) {
-    console.error('Erreur lors de la création du code de réduction:', error);
+    logger.error('Erreur lors de la création du code de réduction:', error);
     res.status(500).json({
       error: 'Erreur lors de la création du code de réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -265,10 +267,10 @@ exports.updateCode = async (req, res) => {
 
     res.json(code);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour du code de réduction:', error);
+    logger.error('Erreur lors de la mise à jour du code de réduction:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour du code de réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -304,10 +306,10 @@ exports.deleteCode = async (req, res) => {
       message: 'Code de réduction supprimé avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression du code de réduction:', error);
+    logger.error('Erreur lors de la suppression du code de réduction:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression du code de réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -344,10 +346,10 @@ exports.reorderCodes = async (req, res) => {
       codes
     });
   } catch (error) {
-    console.error('Erreur lors de la réorganisation des codes de réduction:', error);
+    logger.error('Erreur lors de la réorganisation des codes de réduction:', error);
     res.status(500).json({
       error: 'Erreur lors de la réorganisation des codes de réduction',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -374,10 +376,10 @@ exports.toggleActif = async (req, res) => {
       code
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut:', error);
+    logger.error('Erreur lors du changement de statut:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

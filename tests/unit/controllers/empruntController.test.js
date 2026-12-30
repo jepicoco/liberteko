@@ -36,6 +36,21 @@ jest.mock('../../../backend/models', () => ({
   Jeu: {
     findByPk: jest.fn()
   },
+  Livre: {
+    findByPk: jest.fn()
+  },
+  Film: {
+    findByPk: jest.fn()
+  },
+  Disque: {
+    findByPk: jest.fn()
+  },
+  Reservation: {
+    getNextInQueue: jest.fn()
+  },
+  Structure: {
+    findByPk: jest.fn()
+  },
   sequelize: {
     transaction: jest.fn()
   },
@@ -58,9 +73,25 @@ jest.mock('../../../backend/services/eventTriggerService', () => ({
   triggerEmpruntCreated: jest.fn(),
   triggerEmpruntReturned: jest.fn()
 }));
+jest.mock('../../../backend/services/charteValidationService', () => ({
+  estBloquePourEmprunt: jest.fn()
+}));
+jest.mock('../../../backend/services/limiteEmpruntService', () => ({
+  validateEmpruntLimits: jest.fn()
+}));
 
-const { Emprunt, Utilisateur, Jeu, sequelize, Op, Transaction } = require('../../../backend/models');
+const { Emprunt, Utilisateur, Jeu, Livre, Film, Disque, Reservation, Structure, sequelize, Op, Transaction } = require('../../../backend/models');
 const eventTriggerService = require('../../../backend/services/eventTriggerService');
+const charteValidationService = require('../../../backend/services/charteValidationService');
+const limiteEmpruntService = require('../../../backend/services/limiteEmpruntService');
+
+// Valeurs par defaut des services mockes (resetMocks: true remet les mocks a zero avant chaque test)
+beforeEach(() => {
+  charteValidationService.estBloquePourEmprunt.mockResolvedValue(false);
+  limiteEmpruntService.validateEmpruntLimits.mockResolvedValue({ allowed: true, blocking: false, errors: [], warnings: [] });
+  Reservation.getNextInQueue.mockResolvedValue(null);
+  Structure.findByPk.mockResolvedValue(null);
+});
 
 describe('empruntController - getAllEmprunts', () => {
   beforeEach(() => {
@@ -472,7 +503,7 @@ describe('empruntController - createEmprunt', () => {
 
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({
-      message: 'Emprunt created successfully',
+      message: 'Emprunt créé avec succès',
       emprunt: expect.objectContaining({
         id: 1,
         adherent: mockUtilisateur
@@ -578,7 +609,7 @@ describe('empruntController - createEmprunt', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       error: 'Validation error',
-      message: 'utilisateur_id (ou adherent_id) and jeu_id are required'
+      message: 'utilisateur_id (ou adherent_id) et un ID d\'article (jeu_id, livre_id, film_id ou disque_id) sont requis'
     });
   });
 
@@ -630,7 +661,7 @@ describe('empruntController - createEmprunt', () => {
     expect(res.status).toHaveBeenCalledWith(403);
     expect(res.json).toHaveBeenCalledWith({
       error: 'Forbidden',
-      message: 'Utilisateur account is suspendu. Only active members can borrow games.'
+      message: 'Le compte utilisateur est suspendu. Seuls les membres actifs peuvent emprunter.'
     });
   });
 
@@ -702,8 +733,8 @@ describe('empruntController - createEmprunt', () => {
     expect(mockTransaction.rollback).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'Game not available',
-      message: 'Game is currently emprunte'
+      error: 'Article non disponible',
+      message: 'L\'article est actuellement emprunte'
     });
   });
 
@@ -806,7 +837,7 @@ describe('empruntController - createEmprunt', () => {
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Emprunt created successfully'
+        message: 'Emprunt créé avec succès'
       })
     );
   });
@@ -844,6 +875,7 @@ describe('empruntController - retourEmprunt', () => {
 
     const mockEmprunt = {
       id: 1,
+      jeu_id: 1,
       statut: 'en_cours',
       date_retour_effective: null,
       jeu: mockJeu,
@@ -866,7 +898,10 @@ describe('empruntController - retourEmprunt', () => {
     expect(Emprunt.findByPk).toHaveBeenCalledWith('1', {
       include: [
         { model: Utilisateur, as: 'utilisateur' },
-        { model: Jeu, as: 'jeu' }
+        { model: Jeu, as: 'jeu' },
+        { model: Livre, as: 'livre' },
+        { model: Film, as: 'film' },
+        { model: Disque, as: 'disque' }
       ],
       transaction: mockTransaction,
       lock: Transaction.LOCK.UPDATE
@@ -876,7 +911,8 @@ describe('empruntController - retourEmprunt', () => {
     expect(mockEmprunt.date_retour_effective).toBeInstanceOf(Date);
     expect(mockEmprunt.save).toHaveBeenCalledWith({ transaction: mockTransaction });
 
-    expect(mockJeu.statut).toBe('disponible');
+    // Sans parametrage de structure, le controle de retour est obligatoire par defaut
+    expect(mockJeu.statut).toBe('en_controle');
     expect(mockJeu.save).toHaveBeenCalledWith({ transaction: mockTransaction });
 
     expect(mockTransaction.commit).toHaveBeenCalled();
@@ -886,14 +922,15 @@ describe('empruntController - retourEmprunt', () => {
       mockJeu
     );
 
-    expect(res.json).toHaveBeenCalledWith({
-      message: 'Game returned successfully',
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'Article retourne - En attente de controle',
+      enControle: true,
       emprunt: expect.objectContaining({
         id: 1,
         statut: 'retourne',
         adherent: mockUtilisateur
       })
-    });
+    }));
   });
 
   it('devrait retourner 404 si emprunt non trouve', async () => {
@@ -928,7 +965,7 @@ describe('empruntController - retourEmprunt', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       error: 'Already returned',
-      message: 'This game has already been returned'
+      message: 'Cet article a deja ete retourne'
     });
   });
 
@@ -964,7 +1001,7 @@ describe('empruntController - retourEmprunt', () => {
     expect(mockTransaction.commit).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Game returned successfully'
+        message: expect.stringContaining('Article retourne')
       })
     );
   });
@@ -1001,6 +1038,7 @@ describe('empruntController - retourEmprunt', () => {
 
     const mockEmprunt = {
       id: 1,
+      jeu_id: 1,
       statut: 'en_cours',
       jeu: mockJeu,
       utilisateur: mockUtilisateur,
@@ -1021,7 +1059,7 @@ describe('empruntController - retourEmprunt', () => {
     expect(mockTransaction.commit).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Game returned successfully'
+        message: expect.stringContaining('Article retourne')
       })
     );
   });
@@ -1390,7 +1428,10 @@ describe('empruntController - getOverdueEmprunts', () => {
       expect.objectContaining({
         include: [
           { model: Utilisateur, as: 'utilisateur' },
-          { model: Jeu, as: 'jeu' }
+          { model: Jeu, as: 'jeu' },
+          { model: Livre, as: 'livre' },
+          { model: Film, as: 'film' },
+          { model: Disque, as: 'disque' }
         ],
         order: [['date_retour_prevue', 'ASC']]
       })
@@ -1407,7 +1448,8 @@ describe('empruntController - getOverdueEmprunts', () => {
           adherent: { id: 2, nom: 'Smith', prenom: 'Jane' }
         })
       ]),
-      total: 2
+      total: 2,
+      module: 'all'
     });
   });
 
@@ -1421,7 +1463,8 @@ describe('empruntController - getOverdueEmprunts', () => {
 
     expect(res.json).toHaveBeenCalledWith({
       emprunts: [],
-      total: 0
+      total: 0,
+      module: 'all'
     });
   });
 
@@ -1557,7 +1600,8 @@ describe('empruntController - Retrocompatibilite adherent/utilisateur', () => {
           utilisateur: { id: 1, nom: 'Doe' }
         })
       ]),
-      total: 1
+      total: 1,
+      module: 'all'
     });
   });
 });

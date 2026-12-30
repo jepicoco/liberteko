@@ -9,6 +9,8 @@ const {
   generateBarcodeImage,
   generateBarcodeBase64
 } = require('../utils/barcodeGenerator');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Get adherent barcode image
@@ -33,10 +35,10 @@ const getAdherentBarcodeImage = async (req, res) => {
     res.setHeader('Content-Disposition', `inline; filename="adherent-${id}-barcode.png"`);
     res.send(imageBuffer);
   } catch (error) {
-    console.error('Get adherent barcode image error:', error);
+    logger.error('Get adherent barcode image error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -64,10 +66,10 @@ const getJeuBarcodeImage = async (req, res) => {
     res.setHeader('Content-Disposition', `inline; filename="jeu-${id}-barcode.png"`);
     res.send(imageBuffer);
   } catch (error) {
-    console.error('Get jeu barcode image error:', error);
+    logger.error('Get jeu barcode image error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -186,10 +188,10 @@ const scanBarcode = async (req, res) => {
       [responseType]: entity
     });
   } catch (error) {
-    console.error('Scan barcode error:', error);
+    logger.error('Scan barcode error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -347,10 +349,10 @@ const getAdherentCard = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (error) {
-    console.error('Get adherent card error:', error);
+    logger.error('Get adherent card error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -449,10 +451,10 @@ const getJeuLabel = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (error) {
-    console.error('Get jeu label error:', error);
+    logger.error('Get jeu label error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -551,10 +553,10 @@ const getLivreLabel = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (error) {
-    console.error('Get livre label error:', error);
+    logger.error('Get livre label error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -655,10 +657,10 @@ const getFilmLabel = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (error) {
-    console.error('Get film label error:', error);
+    logger.error('Get film label error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -759,10 +761,10 @@ const getDisqueLabel = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (error) {
-    console.error('Get disque label error:', error);
+    logger.error('Get disque label error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -896,10 +898,10 @@ const getBatchAdherentCards = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (error) {
-    console.error('Get batch adherent cards error:', error);
+    logger.error('Get batch adherent cards error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

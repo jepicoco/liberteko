@@ -14,6 +14,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const LLMService = require('./llmService');
+const logger = require('../utils/logger');
 
 class EnrichissementService {
 
@@ -272,7 +273,7 @@ Limite: Maximum 10 thematiques les plus pertinentes.`;
           continue;
       }
 
-      let where = {};
+      const where = {};
 
       // Filtrer par enrichissement
       if (options.nonEnrichis) {
@@ -301,7 +302,7 @@ Limite: Maximum 10 thematiques les plus pertinentes.`;
           article_id: item.id
         })));
       } catch (e) {
-        console.warn(`Erreur lecture ${tableName}:`, e.message);
+        logger.warn(`Erreur lecture ${tableName}:`, e.message);
       }
     }
 

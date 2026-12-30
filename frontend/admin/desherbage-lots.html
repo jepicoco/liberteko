@@ -176,6 +176,7 @@
   </div>
 
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="js/utils.js"></script>
   <script src="js/api-admin.js"></script>
   <script src="js/auth-admin.js"></script>
   <script src="js/admin-navigation.js"></script>
@@ -460,12 +461,6 @@
       return new Date(dateStr).toLocaleDateString('fr-FR');
     }
 
-    function escapeHtml(text) {
-      if (!text) return '';
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
 
     function showAlert(message, type = 'info') {
       const container = document.getElementById('alertContainer');

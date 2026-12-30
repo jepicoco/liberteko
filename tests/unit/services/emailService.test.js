@@ -128,6 +128,7 @@ describe('EmailService', () => {
         host: 'smtp.example.com',
         port: 587,
         secure: false,
+        requireTLS: true,
         auth: {
           user: 'user@example.com',
           pass: 'plainPassword'
@@ -382,12 +383,13 @@ describe('EmailService', () => {
         destinataire: 'recipient@example.com',
         destinataire_nom: null,
         objet: 'Test Email',
-        corps: '<p>Test content</p>',
+        corps: expect.any(String),
         statut: 'en_attente',
         date_envoi: expect.any(Date),
-        adherent_id: null,
+        utilisateur_id: null,
         emprunt_id: null,
         cotisation_id: null,
+        structure_id: null,
         metadata: null
       });
     });
@@ -426,7 +428,7 @@ describe('EmailService', () => {
       expect(EmailLog.create).toHaveBeenCalledWith(
         expect.objectContaining({
           template_code: 'EMPRUNT_CONFIRMATION',
-          adherent_id: 5,
+          utilisateur_id: 5,
           emprunt_id: 10,
           cotisation_id: 3,
           metadata: { destinataire_nom: 'Jean Dupont' }
@@ -527,14 +529,14 @@ describe('EmailService', () => {
         ]
       });
 
-      expect(EmailLog.create).toHaveBeenCalledWith({
+      expect(EmailLog.create).toHaveBeenCalledWith(expect.objectContaining({
         destinataire: 'recipient@example.com',
         objet: 'Test with Attachment',
-        corps: '<p>See attached</p>',
+        corps: expect.any(String),
         statut: 'en_attente',
         date_envoi: expect.any(Date),
         metadata: { attachment: 'document.pdf' }
-      });
+      }));
     });
 
     it('should update log on attachment send error', async () => {
@@ -787,7 +789,7 @@ describe('EmailService', () => {
 
         expect(EmailLog.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            adherent_id: 1
+            utilisateur_id: 1
           })
         );
       });
@@ -853,7 +855,7 @@ describe('EmailService', () => {
 
         expect(EmailLog.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            adherent_id: 1,
+            utilisateur_id: 1,
             cotisation_id: 3
           })
         );

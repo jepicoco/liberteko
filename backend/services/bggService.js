@@ -5,6 +5,7 @@
 
 const axios = require('axios');
 const xml2js = require('xml2js');
+const logger = require('../utils/logger');
 
 // Configuration BGG API
 const BGG_API_BASE = 'https://boardgamegeek.com/xmlapi2';
@@ -22,7 +23,7 @@ async function waitForRateLimit() {
 
   if (elapsed < BGG_DELAY) {
     const waitTime = BGG_DELAY - elapsed;
-    console.log(`[BGG] Attente rate limit: ${waitTime}ms`);
+    logger.info(`[BGG] Attente rate limit: ${waitTime}ms`);
     await new Promise(resolve => setTimeout(resolve, waitTime));
   }
 
@@ -53,7 +54,7 @@ async function search(query, exact = false) {
   await waitForRateLimit();
 
   try {
-    console.log(`[BGG Search] Recherche: "${query}" (exact: ${exact})`);
+    logger.info(`[BGG Search] Recherche: "${query}" (exact: ${exact})`);
 
     const response = await axios.get(`${BGG_API_BASE}/search`, {
       params: {
@@ -68,12 +69,12 @@ async function search(query, exact = false) {
       }
     });
 
-    console.log(`[BGG Search] Response status: ${response.status}`);
+    logger.info(`[BGG Search] Response status: ${response.status}`);
 
     const result = await parseXML(response.data);
 
     if (!result.items || !result.items.item) {
-      console.log('[BGG Search] Aucun resultat trouve');
+      logger.info('[BGG Search] Aucun resultat trouve');
       return [];
     }
 
@@ -82,7 +83,7 @@ async function search(query, exact = false) {
       ? result.items.item
       : [result.items.item];
 
-    console.log(`[BGG Search] ${items.length} resultat(s) trouve(s)`);
+    logger.info(`[BGG Search] ${items.length} resultat(s) trouve(s)`);
 
     return items.map(item => ({
       id: item.$.id,
@@ -91,10 +92,10 @@ async function search(query, exact = false) {
     }));
 
   } catch (error) {
-    console.error('[BGG Search] Erreur:', error.message);
+    logger.error('[BGG Search] Erreur:', error.message);
     if (error.response) {
-      console.error('[BGG Search] Status:', error.response.status);
-      console.error('[BGG Search] Data:', error.response.data?.substring?.(0, 200));
+      logger.error('[BGG Search] Status:', error.response.status);
+      logger.error('[BGG Search] Data:', error.response.data?.substring?.(0, 200));
     }
     // Retourner tableau vide au lieu de throw pour ne pas bloquer
     return [];
@@ -110,7 +111,7 @@ async function getDetails(id) {
   await waitForRateLimit();
 
   try {
-    console.log(`[BGG Details] Recuperation ID: ${id}`);
+    logger.info(`[BGG Details] Recuperation ID: ${id}`);
 
     const response = await axios.get(`${BGG_API_BASE}/thing`, {
       params: {
@@ -124,12 +125,12 @@ async function getDetails(id) {
       }
     });
 
-    console.log(`[BGG Details] Response status: ${response.status}`);
+    logger.info(`[BGG Details] Response status: ${response.status}`);
 
     const result = await parseXML(response.data);
 
     if (!result.items || !result.items.item) {
-      console.log('[BGG Details] Pas de donnees');
+      logger.info('[BGG Details] Pas de donnees');
       return null;
     }
 
@@ -184,9 +185,9 @@ async function getDetails(id) {
     };
 
   } catch (error) {
-    console.error('[BGG Details] Erreur:', error.message);
+    logger.error('[BGG Details] Erreur:', error.message);
     if (error.response) {
-      console.error('[BGG Details] Status:', error.response.status);
+      logger.error('[BGG Details] Status:', error.response.status);
     }
     // Retourner null au lieu de throw
     return null;
@@ -219,7 +220,7 @@ function cleanDescription(desc) {
  */
 async function searchAndGetDetails(title) {
   try {
-    console.log(`[BGG] searchAndGetDetails: "${title}"`);
+    logger.info(`[BGG] searchAndGetDetails: "${title}"`);
 
     // D'abord essayer une recherche exacte
     let results = await search(title, true);
@@ -230,25 +231,25 @@ async function searchAndGetDetails(title) {
     }
 
     if (results.length === 0) {
-      console.log('[BGG] Aucun resultat pour ce titre');
+      logger.info('[BGG] Aucun resultat pour ce titre');
       return null;
     }
 
     // Prendre le premier resultat (le plus pertinent)
     const best = results[0];
-    console.log(`[BGG] Meilleur resultat: ${best.name} (ID: ${best.id})`);
+    logger.info(`[BGG] Meilleur resultat: ${best.name} (ID: ${best.id})`);
 
     // Recuperer les details complets
     const details = await getDetails(best.id);
 
     if (details) {
-      console.log(`[BGG] Details recuperes: ${details.name}`);
+      logger.info(`[BGG] Details recuperes: ${details.name}`);
     }
 
     return details;
 
   } catch (error) {
-    console.error('[BGG] searchAndGetDetails error:', error.message);
+    logger.error('[BGG] searchAndGetDetails error:', error.message);
     // Ne pas propager l'erreur, retourner null
     return null;
   }

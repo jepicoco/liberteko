@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { Utilisateur } = require('../models');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Middleware to verify JWT token
@@ -62,7 +63,7 @@ const verifyToken = async (req, res, next) => {
 
     return res.status(500).json({
       error: 'Authentication error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

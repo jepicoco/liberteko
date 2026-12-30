@@ -186,6 +186,7 @@
 
     <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
     <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+    <script src="js/utils.js"></script>
     <script src="js/api-admin.js"></script>
     <script src="js/auth-admin.js"></script>
     <script src="js/admin-navigation.js"></script>
@@ -324,12 +325,7 @@
             return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
         }
 
-        function escapeHtml(text) {
-            if (!text) return '';
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
+
     </script>
 </body>
 </html>

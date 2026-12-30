@@ -4,6 +4,8 @@
 
 const { ModuleActif, ParametresFront } = require('../models');
 const { invalidateModulesCache } = require('../middleware/checkModuleActif');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Cascade la desactivation de certains modules vers parametres_front
@@ -18,9 +20,9 @@ async function cascadeModuleChange(code, actif) {
         { module_plan_interactif: false },
         { where: { id: 1 } }
       );
-      console.log('Cascade: module_plan_interactif desactive dans parametres_front');
+      logger.info('Cascade: module_plan_interactif desactive dans parametres_front');
     } catch (error) {
-      console.error('Erreur cascade module plans:', error.message);
+      logger.error('Erreur cascade module plans:', error.message);
     }
   }
 
@@ -36,10 +38,10 @@ exports.getActifs = async (req, res) => {
     const modulesActifs = await ModuleActif.getActifs();
     res.json(modulesActifs);
   } catch (error) {
-    console.error('Erreur recuperation modules actifs:', error);
+    logger.error('Erreur recuperation modules actifs:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation des modules actifs',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -52,10 +54,10 @@ exports.getAll = async (req, res) => {
     const modules = await ModuleActif.getAllWithDetails();
     res.json(modules);
   } catch (error) {
-    console.error('Erreur recuperation modules:', error);
+    logger.error('Erreur recuperation modules:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation des modules',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -78,7 +80,7 @@ exports.toggle = async (req, res) => {
       module
     });
   } catch (error) {
-    console.error('Erreur toggle module:', error);
+    logger.error('Erreur toggle module:', error);
 
     if (error.message.includes('introuvable')) {
       return res.status(404).json({
@@ -88,7 +90,7 @@ exports.toggle = async (req, res) => {
 
     res.status(500).json({
       error: 'Erreur lors de la modification du module',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -129,10 +131,10 @@ exports.updateAll = async (req, res) => {
       results
     });
   } catch (error) {
-    console.error('Erreur mise a jour modules:', error);
+    logger.error('Erreur mise a jour modules:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise a jour des modules',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -150,10 +152,10 @@ exports.checkModule = async (req, res) => {
       actif: isActif
     });
   } catch (error) {
-    console.error('Erreur verification module:', error);
+    logger.error('Erreur verification module:', error);
     res.status(500).json({
       error: 'Erreur lors de la verification du module',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -210,10 +212,10 @@ exports.updateCouleur = async (req, res) => {
       module
     });
   } catch (error) {
-    console.error('Erreur mise a jour couleur module:', error);
+    logger.error('Erreur mise a jour couleur module:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise a jour de la couleur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

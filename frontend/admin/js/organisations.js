@@ -4,7 +4,7 @@
  */
 
 let organisations = [];
-let availableConnectors = { email: [], sms: [] };
+const availableConnectors = { email: [], sms: [] };
 
 // Types d'organisation avec labels et icones
 const typeOrganisations = {
@@ -762,12 +762,6 @@ function formatSiret(siret) {
   return siret.replace(/(\d{3})(\d{3})(\d{3})(\d{5})/, '$1 $2 $3 $4');
 }
 
-function escapeHtml(str) {
-  if (!str) return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 // Export pour utilisation globale
 window.initOrganisationsPage = initOrganisationsPage;

@@ -3,6 +3,8 @@
  */
 
 const { TemplateMessage } = require('../models');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * R�cup�rer tous les templates
@@ -23,10 +25,10 @@ exports.getAllTemplates = async (req, res) => {
 
     res.json(templates);
   } catch (error) {
-    console.error('Erreur lors de la r�cup�ration des templates:', error);
+    logger.error('Erreur lors de la r�cup�ration des templates:', error);
     res.status(500).json({
       error: 'Erreur lors de la r�cup�ration des templates',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -48,10 +50,10 @@ exports.getTemplateById = async (req, res) => {
 
     res.json(template);
   } catch (error) {
-    console.error('Erreur lors de la r�cup�ration du template:', error);
+    logger.error('Erreur lors de la r�cup�ration du template:', error);
     res.status(500).json({
       error: 'Erreur lors de la r�cup�ration du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -75,10 +77,10 @@ exports.getTemplateByCode = async (req, res) => {
 
     res.json(template);
   } catch (error) {
-    console.error('Erreur lors de la r�cup�ration du template:', error);
+    logger.error('Erreur lors de la r�cup�ration du template:', error);
     res.status(500).json({
       error: 'Erreur lors de la r�cup�ration du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -152,7 +154,7 @@ exports.createTemplate = async (req, res) => {
 
     res.status(201).json(template);
   } catch (error) {
-    console.error('Erreur lors de la cr�ation du template:', error);
+    logger.error('Erreur lors de la cr�ation du template:', error);
 
     // Erreur de duplication de code
     if (error.name === 'SequelizeUniqueConstraintError') {
@@ -163,7 +165,7 @@ exports.createTemplate = async (req, res) => {
 
     res.status(500).json({
       error: 'Erreur lors de la cr�ation du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -218,10 +220,10 @@ exports.updateTemplate = async (req, res) => {
 
     res.json(template);
   } catch (error) {
-    console.error('Erreur lors de la mise � jour du template:', error);
+    logger.error('Erreur lors de la mise � jour du template:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise � jour du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -247,10 +249,10 @@ exports.deleteTemplate = async (req, res) => {
       message: 'Template supprim� avec succ�s'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression du template:', error);
+    logger.error('Erreur lors de la suppression du template:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -280,10 +282,10 @@ exports.reorderTemplates = async (req, res) => {
       message: 'Ordre des templates mis � jour avec succ�s'
     });
   } catch (error) {
-    console.error('Erreur lors de la r�organisation des templates:', error);
+    logger.error('Erreur lors de la r�organisation des templates:', error);
     res.status(500).json({
       error: 'Erreur lors de la r�organisation des templates',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -311,10 +313,10 @@ exports.toggleActif = async (req, res) => {
       template
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut du template:', error);
+    logger.error('Erreur lors du changement de statut du template:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -363,10 +365,10 @@ exports.previewTemplate = async (req, res) => {
 
     res.json(preview);
   } catch (error) {
-    console.error('Erreur lors de la pr�visualisation du template:', error);
+    logger.error('Erreur lors de la pr�visualisation du template:', error);
     res.status(500).json({
       error: 'Erreur lors de la pr�visualisation du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -415,7 +417,7 @@ exports.duplicateTemplate = async (req, res) => {
 
     res.status(201).json(templateCopie);
   } catch (error) {
-    console.error('Erreur lors de la duplication du template:', error);
+    logger.error('Erreur lors de la duplication du template:', error);
 
     // Erreur de duplication de code
     if (error.name === 'SequelizeUniqueConstraintError') {
@@ -426,7 +428,7 @@ exports.duplicateTemplate = async (req, res) => {
 
     res.status(500).json({
       error: 'Erreur lors de la duplication du template',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };

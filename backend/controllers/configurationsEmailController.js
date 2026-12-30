@@ -4,6 +4,8 @@
 
 const { ConfigurationEmail } = require('../models');
 const emailService = require('../services/emailService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer toutes les configurations email
@@ -28,10 +30,10 @@ exports.getAllConfigurations = async (req, res) => {
 
     res.json(configurations);
   } catch (error) {
-    console.error('Erreur lors de la récupération des configurations email:', error);
+    logger.error('Erreur lors de la récupération des configurations email:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des configurations email',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -55,10 +57,10 @@ exports.getConfigurationById = async (req, res) => {
 
     res.json(configuration);
   } catch (error) {
-    console.error('Erreur lors de la récupération de la configuration:', error);
+    logger.error('Erreur lors de la récupération de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -68,7 +70,7 @@ exports.getConfigurationById = async (req, res) => {
  */
 exports.createConfiguration = async (req, res) => {
   try {
-    // console.log('createConfiguration appelé avec:', req.body);
+    // logger.info('createConfiguration appelé avec:', req.body);
     const {
       libelle,
       email_expediteur,
@@ -90,7 +92,7 @@ exports.createConfiguration = async (req, res) => {
 
     // Validation
     if (!libelle || !email_expediteur || !smtp_host || !smtp_user || !smtp_password) {
-      console.error('Validation échouée:', { libelle, email_expediteur, smtp_host, smtp_user, password: !!smtp_password });
+      logger.error('Validation échouée:', { libelle, email_expediteur, smtp_host, smtp_user, password: !!smtp_password });
       return res.status(400).json({
         error: 'Champs requis manquants'
       });
@@ -113,7 +115,7 @@ exports.createConfiguration = async (req, res) => {
       );
     }
 
-    // console.log('Création de la configuration...');
+    // logger.info('Création de la configuration...');
     const configuration = await ConfigurationEmail.create({
       libelle,
       email_expediteur,
@@ -138,13 +140,13 @@ exports.createConfiguration = async (req, res) => {
     const result = configuration.toJSON();
     delete result.smtp_password;
 
-    // console.log('Configuration créée avec succès:', result.id);
+    // logger.info('Configuration créée avec succès:', result.id);
     res.status(201).json(result);
   } catch (error) {
-    console.error('Erreur lors de la création de la configuration:', error);
+    logger.error('Erreur lors de la création de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la création de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -221,10 +223,10 @@ exports.updateConfiguration = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour de la configuration:', error);
+    logger.error('Erreur lors de la mise à jour de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -267,10 +269,10 @@ exports.deleteConfiguration = async (req, res) => {
       message: 'Configuration email supprimée avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression de la configuration:', error);
+    logger.error('Erreur lors de la suppression de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -300,10 +302,10 @@ exports.reorderConfigurations = async (req, res) => {
       message: 'Ordre des configurations mis à jour avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la réorganisation des configurations:', error);
+    logger.error('Erreur lors de la réorganisation des configurations:', error);
     res.status(500).json({
       error: 'Erreur lors de la réorganisation des configurations',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -334,10 +336,10 @@ exports.toggleActif = async (req, res) => {
       configuration: result
     });
   } catch (error) {
-    console.error('Erreur lors du changement de statut de la configuration:', error);
+    logger.error('Erreur lors du changement de statut de la configuration:', error);
     res.status(500).json({
       error: 'Erreur lors du changement de statut de la configuration',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -368,10 +370,10 @@ exports.setAsDefault = async (req, res) => {
       configuration: result
     });
   } catch (error) {
-    console.error('Erreur lors de la définition de la configuration par défaut:', error);
+    logger.error('Erreur lors de la définition de la configuration par défaut:', error);
     res.status(500).json({
       error: 'Erreur lors de la définition de la configuration par défaut',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -408,11 +410,11 @@ exports.testerConnexionSansSauvegarder = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors du test de connexion:', error);
+    logger.error('Erreur lors du test de connexion:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors du test de connexion',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -436,11 +438,11 @@ exports.testerConnexion = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors du test de connexion:', error);
+    logger.error('Erreur lors du test de connexion:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors du test de connexion',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };
@@ -471,11 +473,11 @@ exports.envoyerEmailTest = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Erreur lors de l\'envoi de l\'email de test:', error);
+    logger.error('Erreur lors de l\'envoi de l\'email de test:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur lors de l\'envoi de l\'email de test',
-      details: error.message
+      details: safeErrorMessage(error)
     });
   }
 };

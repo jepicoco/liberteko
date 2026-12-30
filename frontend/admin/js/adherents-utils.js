@@ -3,106 +3,6 @@
 // ============================================
 
 // ============================================
-// API EXTERNE FICTIVE (à remplacer par vraie API)
-// ============================================
-
-/**
- * Recherche un usager dans le systeme externe
- * @param {string} numeroAdherent - Numero d'usager externe
- * @returns {Promise<Object|null>}
- */
-async function rechercherAdherentExterne(numeroAdherent) {
-  // TODO: Remplacer par vraie API
-  // const response = await fetch(`https://api-externe.ludotheque.fr/adherents/${numeroAdherent}`);
-  // return await response.json();
-
-  // Simulation pour dev
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      // Simuler une réponse API
-      if (numeroAdherent === 'TEST123') {
-        resolve({
-          numero: 'TEST123',
-          nom: 'Dupont',
-          prenom: 'Jean',
-          email: 'jean.dupont@example.com',
-          telephone: '+33612345678',
-          adresse: '15 rue de la République',
-          code_postal: '75001',
-          ville: 'Paris',
-          date_naissance: '1985-03-15',
-          photo_url: 'https://i.pravatar.cc/150?img=12',
-          adhesion_association: true
-        });
-      } else {
-        resolve(null);
-      }
-    }, 500);
-  });
-}
-
-// ============================================
-// SYSTÈME DE TOASTS
-// ============================================
-
-let toastContainer = null;
-
-function initToastContainer() {
-  if (!toastContainer) {
-    toastContainer = document.createElement('div');
-    toastContainer.className = 'toast-container position-fixed top-0 end-0 p-3';
-    toastContainer.style.zIndex = '9999';
-    document.body.appendChild(toastContainer);
-  }
-}
-
-/**
- * Affiche un toast de notification
- * @param {string} message - Message à afficher
- * @param {string} type - Type: 'success', 'error', 'warning', 'info'
- */
-function showToast(message, type = 'info') {
-  initToastContainer();
-
-  const bgColors = {
-    success: 'bg-success',
-    error: 'bg-danger',
-    warning: 'bg-warning',
-    info: 'bg-info'
-  };
-
-  const icons = {
-    success: 'bi-check-circle',
-    error: 'bi-x-circle',
-    warning: 'bi-exclamation-triangle',
-    info: 'bi-info-circle'
-  };
-
-  const toastId = 'toast-' + Date.now();
-  const toastHTML = `
-    <div id="${toastId}" class="toast align-items-center text-white ${bgColors[type] || 'bg-info'} border-0" role="alert" aria-live="assertive" aria-atomic="true">
-      <div class="d-flex">
-        <div class="toast-body">
-          <i class="bi ${icons[type] || 'bi-info-circle'} me-2"></i>
-          ${message}
-        </div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-      </div>
-    </div>
-  `;
-
-  toastContainer.insertAdjacentHTML('beforeend', toastHTML);
-
-  const toastElement = document.getElementById(toastId);
-  const toast = new bootstrap.Toast(toastElement, { delay: 4000 });
-  toast.show();
-
-  toastElement.addEventListener('hidden.bs.toast', () => {
-    toastElement.remove();
-  });
-}
-
-// ============================================
 // VALIDATIONS
 // ============================================
 
@@ -402,7 +302,7 @@ function exportToCSV(adherents, filename) {
 // TRI
 // ============================================
 
-let sortState = {
+const sortState = {
   column: 'nom',
   direction: 'asc'
 };

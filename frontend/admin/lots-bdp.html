@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr" class="auth-pending">
+<head>
+  <meta charset="UTF-8">
+  <!-- Anti-flash: masquer le contenu jusqu'à vérification auth -->
+  <style>.auth-pending body { visibility: hidden; }</style>
+  <script>
+    if (!localStorage.getItem('authToken')) {
+      window.location.replace('/admin/login.html');
+    } else {
+      document.documentElement.classList.remove('auth-pending');
+    }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lots BDP - Liberteko Admin</title>
+  <link rel="icon" href="/public/logo_ludo_transparent_100x100.png" type="image/x-icon" />
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+  <style>
+    .kpi-card { border-left: 4px solid var(--bs-primary); }
+    .kpi-card .kpi-value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+    .kpi-card .kpi-label { font-size: .8rem; color: #6c757d; text-transform: uppercase; letter-spacing: .03em; }
+    .table-stock td { vertical-align: middle; }
+    .thumb { width: 32px; height: 32px; object-fit: cover; border-radius: 4px; background: #f1f3f5; }
+    .thumb-placeholder { width: 32px; height: 32px; border-radius: 4px; background: #f1f3f5; display: inline-flex; align-items: center; justify-content: center; color: #adb5bd; }
+  </style>
+</head>
+<body>
+  <nav id="admin-navbar"></nav>
+
+  <div class="container-fluid mt-4">
+    <div class="row">
+      <div id="admin-sidebar" class="col-md-2 bg-light"></div>
+
+      <div class="col-md-10">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <div>
+            <h1 class="h3 mb-0"><i class="bi bi-box-seam me-2"></i>Lots BDP</h1>
+            <small class="text-muted">Livres prêtés par la Bibliothèque Départementale : réception, suivi et retour</small>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="import-livres.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload"></i> Import ISO</a>
+            <a href="stock.html?type=livre" class="btn btn-outline-secondary btn-sm"><i class="bi bi-boxes"></i> Stock livres</a>
+            <button class="btn btn-primary btn-sm" onclick="openLotModal()"><i class="bi bi-plus-lg"></i> Nouveau lot</button>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3" id="kpiRow"></div>
+
+        <div class="card mb-3">
+          <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-end">
+            <div>
+              <label class="form-label mb-0 small text-muted">Statut</label>
+              <select class="form-select form-select-sm" id="filterStatus" onchange="loadLots(1)">
+                <option value="">Tous</option>
+                <option value="enCours" selected>En cours</option>
+                <option value="retard">En retard</option>
+                <option value="retourne">Retournés</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label mb-0 small text-muted">Recherche</label>
+              <input type="text" class="form-control form-control-sm" id="filterSearch" placeholder="Numéro de lot">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+              <thead class="table-light">
+                <tr><th>Numéro</th><th>Reçu le</th><th>Retour prévu</th><th>Exemplaires</th><th>Statut</th><th>Notes</th><th class="text-end">Actions</th></tr>
+              </thead>
+              <tbody id="lotsBody"><tr><td colspan="7" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span></td></tr></tbody>
+            </table>
+          </div>
+          <div class="card-footer d-flex justify-content-between align-items-center">
+            <small class="text-muted" id="lotsCount"></small>
+            <nav><ul class="pagination pagination-sm mb-0" id="lotsPagination"></ul></nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal lot (création / édition) -->
+  <div class="modal fade" id="lotModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="lotModalTitle">Nouveau lot</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="lotId">
+          <div class="mb-3"><label class="form-label">Numéro de lot <span class="text-danger">*</span></label><input type="text" class="form-control" id="lotNumero" placeholder="Numéro fourni par la BDP"></div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label">Date de réception</label><input type="date" class="form-control" id="lotReception"></div>
+            <div class="col-6"><label class="form-label">Retour prévu</label><input type="date" class="form-control" id="lotRetourPrevu"></div>
+          </div>
+          <div class="mb-0"><label class="form-label">Notes</label><textarea class="form-control" id="lotNotes" rows="2"></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="saveLot()"><i class="bi bi-check"></i> Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal détail -->
+  <div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-box-seam"></i> Lot <span id="detailNumero"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="detailHeader" class="mb-3"></div>
+          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+            <h6 class="mb-0">Exemplaires du lot</h6>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" id="detailStatutFilter" onchange="loadDetailExemplaires(1)" style="width:auto;">
+                <option value="">Tous statuts</option>
+              </select>
+              <button class="btn btn-sm btn-outline-primary" id="btnAjouterExemplaires" onclick="ajouterExemplairesParCodes()"><i class="bi bi-upc-scan"></i> Rattacher par codes-barres</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover table-stock mb-0">
+              <thead class="table-light"><tr><th></th><th>Titre</th><th>ISBN</th><th>Code-barre</th><th>Statut</th><th>État</th><th>Emplacement</th><th class="text-end"></th></tr></thead>
+              <tbody id="detailBody"></tbody>
+            </table>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <small class="text-muted" id="detailCount"></small>
+            <nav><ul class="pagination pagination-sm mb-0" id="detailPagination"></ul></nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api-admin.js"></script>
+  <script src="js/auth-admin.js"></script>
+  <script src="js/admin-navigation.js"></script>
+  <script src="js/admin-template.js"></script>
+  <script src="js/stock-common.js"></script>
+  <script src="js/lots-bdp.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@
 const FactureService = require('../services/factureService');
 const pdfService = require('../services/pdfService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 const factureController = {
   /**
@@ -33,7 +34,7 @@ const factureController = {
       });
     } catch (error) {
       logger.error('Erreur getFactures:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -52,7 +53,7 @@ const factureController = {
       res.json(facture);
     } catch (error) {
       logger.error('Erreur getFactureById:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -66,7 +67,7 @@ const factureController = {
       res.status(201).json(facture);
     } catch (error) {
       logger.error('Erreur creerFacture:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -89,7 +90,7 @@ const factureController = {
       if (error.message.includes('existe déjà') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -107,7 +108,7 @@ const factureController = {
       if (error.message.includes('brouillon') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -124,7 +125,7 @@ const factureController = {
       if (error.message.includes('émise') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -141,7 +142,7 @@ const factureController = {
       if (error.message.includes('émise') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -158,7 +159,7 @@ const factureController = {
       if (error.message.includes('émise') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -176,7 +177,7 @@ const factureController = {
       if (error.message.includes('lignes') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -194,7 +195,7 @@ const factureController = {
       if (error.message.includes('brouillon') || error.message.includes('annulée') || error.message.includes('dépasse')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -228,7 +229,7 @@ const factureController = {
       if (error.message.includes('règlements') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -246,7 +247,7 @@ const factureController = {
       if (error.message.includes('facture') || error.message.includes('non trouvée')) {
         return res.status(400).json({ error: error.message });
       }
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -264,7 +265,7 @@ const factureController = {
       res.json(stats);
     } catch (error) {
       logger.error('Erreur getStatistiques:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -288,7 +289,7 @@ const factureController = {
       });
     } catch (error) {
       logger.error('Erreur getReferences:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   },
 
@@ -325,7 +326,7 @@ const factureController = {
       logger.info(`PDF facture téléchargé: ${facture.numero}`, { userId: req.user.id });
     } catch (error) {
       logger.error('Erreur telechargerPDF:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: safeErrorMessage(error) });
     }
   }
 };

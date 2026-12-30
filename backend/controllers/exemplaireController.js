@@ -20,6 +20,9 @@ const {
   sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
+const stockService = require('../services/stockService');
 
 // Mapping module -> model
 const EXEMPLAIRE_MODELS = {
@@ -82,10 +85,10 @@ exports.getExemplaires = async (req, res) => {
 
     res.json(exemplaires);
   } catch (error) {
-    console.error('Erreur getExemplaires:', error);
+    logger.error('Erreur getExemplaires:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation des exemplaires',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -114,10 +117,10 @@ exports.getExemplaireById = async (req, res) => {
 
     res.json(exemplaire);
   } catch (error) {
-    console.error('Erreur getExemplaireById:', error);
+    logger.error('Erreur getExemplaireById:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation de l\'exemplaire',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -154,10 +157,10 @@ exports.getExemplaireByBarcode = async (req, res) => {
 
     res.status(404).json({ error: 'Aucun exemplaire trouve avec ce code-barre' });
   } catch (error) {
-    console.error('Erreur getExemplaireByBarcode:', error);
+    logger.error('Erreur getExemplaireByBarcode:', error);
     res.status(500).json({
       error: 'Erreur lors de la recherche par code-barre',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -197,12 +200,23 @@ exports.createExemplaire = async (req, res) => {
 
     const exemplaire = await ExemplaireModel.create(exemplaireData);
 
+    await stockService.tracer(module, exemplaire, {
+      typeMouvement: 'entree',
+      avant: {},
+      apres: stockService.snapshot(exemplaire),
+      article,
+      userId: req.user?.id,
+      structureId: req.structureId || null,
+      source: 'exemplaire',
+      motif: req.body.motif || 'Création d\'exemplaire'
+    });
+
     res.status(201).json({
       message: 'Exemplaire cree avec succes',
       exemplaire
     });
   } catch (error) {
-    console.error('Erreur createExemplaire:', error);
+    logger.error('Erreur createExemplaire:', error);
 
     // Gerer l'erreur de code-barre unique
     if (error.name === 'SequelizeUniqueConstraintError') {
@@ -214,7 +228,7 @@ exports.createExemplaire = async (req, res) => {
 
     res.status(500).json({
       error: 'Erreur lors de la creation de l\'exemplaire',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -243,14 +257,28 @@ exports.updateExemplaire = async (req, res) => {
     if (req.body.date_acquisition !== undefined) updateData.date_acquisition = req.body.date_acquisition;
     if (req.body.statut !== undefined) updateData.statut = req.body.statut;
 
+    const avant = stockService.snapshot(exemplaire);
     await exemplaire.update(updateData);
+    const apres = stockService.snapshot(exemplaire);
+
+    if (['statut', 'etat', 'emplacement_id'].some(k => avant[k] !== apres[k])) {
+      await stockService.tracer(module, exemplaire, {
+        avant,
+        apres,
+        userId: req.user?.id,
+        structureId: req.structureId || null,
+        source: 'exemplaire',
+        motif: req.body.motif || null,
+        commentaire: req.body.commentaire || null
+      });
+    }
 
     res.json({
       message: 'Exemplaire mis a jour',
       exemplaire
     });
   } catch (error) {
-    console.error('Erreur updateExemplaire:', error);
+    logger.error('Erreur updateExemplaire:', error);
 
     if (error.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({
@@ -261,7 +289,7 @@ exports.updateExemplaire = async (req, res) => {
 
     res.status(500).json({
       error: 'Erreur lors de la mise a jour de l\'exemplaire',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -288,14 +316,26 @@ exports.deleteExemplaire = async (req, res) => {
       });
     }
 
+    const snapshotAvant = stockService.snapshot(exemplaire);
     await exemplaire.destroy();
+
+    await stockService.tracer(module, exemplaire, {
+      typeMouvement: 'suppression',
+      avant: snapshotAvant,
+      apres: {},
+      exemplaireSupprime: true,
+      userId: req.user?.id,
+      structureId: req.structureId || null,
+      source: 'exemplaire',
+      motif: req.body?.motif || 'Suppression de la fiche exemplaire'
+    });
 
     res.json({ message: 'Exemplaire supprime avec succes' });
   } catch (error) {
-    console.error('Erreur deleteExemplaire:', error);
+    logger.error('Erreur deleteExemplaire:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression de l\'exemplaire',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -355,10 +395,10 @@ exports.assignBarcode = async (req, res) => {
       article: exemplaire[module]
     });
   } catch (error) {
-    console.error('Erreur assignBarcode:', error);
+    logger.error('Erreur assignBarcode:', error);
     res.status(500).json({
       error: 'Erreur lors de l\'assignation du code-barre',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -387,10 +427,10 @@ exports.getExemplairesDisponibles = async (req, res) => {
 
     res.json(exemplaires);
   } catch (error) {
-    console.error('Erreur getExemplairesDisponibles:', error);
+    logger.error('Erreur getExemplairesDisponibles:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation des exemplaires disponibles',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -419,10 +459,10 @@ exports.getExemplairesSansCodeBarre = async (req, res) => {
 
     res.json(exemplaires);
   } catch (error) {
-    console.error('Erreur getExemplairesSansCodeBarre:', error);
+    logger.error('Erreur getExemplairesSansCodeBarre:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation des exemplaires sans code-barre',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -494,10 +534,10 @@ exports.searchByEAN = async (req, res) => {
       message: 'Aucun article trouve avec cet EAN'
     });
   } catch (error) {
-    console.error('Erreur searchByEAN:', error);
+    logger.error('Erreur searchByEAN:', error);
     res.status(500).json({
       error: 'Erreur lors de la recherche par EAN',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -540,10 +580,10 @@ exports.getExemplairesStats = async (req, res) => {
 
     res.json(stats);
   } catch (error) {
-    console.error('Erreur getExemplairesStats:', error);
+    logger.error('Erreur getExemplairesStats:', error);
     res.status(500).json({
       error: 'Erreur lors de la recuperation des statistiques',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

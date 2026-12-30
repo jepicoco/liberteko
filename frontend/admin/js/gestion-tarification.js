@@ -9,13 +9,13 @@
 
 let tarifsCache = [];
 let prestationsCache = [];
-let arbresCache = {}; // Cache des arbres de decision par tarif_id
+const arbresCache = {}; // Cache des arbres de decision par tarif_id
 let communesCache = [];
 let utilisateursCache = [];
 let operationsComptablesCache = [];
 
 // Etat du tri
-let currentSort = { column: 'libelle', direction: 'asc' };
+const currentSort = { column: 'libelle', direction: 'asc' };
 
 // ============================================================
 // Initialisation
@@ -319,7 +319,7 @@ function filtrerTarifs() {
   const periode = document.getElementById('filter-periode').value;
   const statut = document.getElementById('filter-statut').value;
 
-  let tarifsFiltres = tarifsCache.filter(tarif => {
+  const tarifsFiltres = tarifsCache.filter(tarif => {
     // Filtre recherche
     if (search) {
       const libelle = (tarif.libelle || '').toLowerCase();
@@ -744,32 +744,6 @@ function afficherResultatSimulation(result) {
 // Utilitaires
 // ============================================================
 
-function formatMontant(montant) {
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'EUR'
-  }).format(montant || 0);
-}
 
-function escapeHtml(text) {
-  if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
-function showToast(message, type = 'info') {
-  if (typeof Swal !== 'undefined') {
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: type === 'error' ? 'error' : type === 'success' ? 'success' : 'info',
-      title: message,
-      showConfirmButton: false,
-      timer: 3000,
-      timerProgressBar: true
-    });
-  } else {
-    showToast(message, 'info')
-  }
-}
+

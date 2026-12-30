@@ -17,6 +17,11 @@ jest.mock('../../../backend/models', () => ({
   }
 }));
 
+jest.mock('../../../backend/utils/logger', () => ({
+  error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn()
+}));
+const logger = require('../../../backend/utils/logger');
+
 // Helper pour creer des mocks req/res/next
 const createMocks = (options = {}) => {
   const {
@@ -515,19 +520,14 @@ describe('checkMaintenance Middleware', () => {
 
       ParametresFront.getParametres.mockRejectedValue(new Error('Database connection failed'));
 
-      // Mock console.error pour eviter le bruit dans les tests
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
       await checkMaintenance(req, res, next);
 
       expect(next).toHaveBeenCalled();
       expect(res.status).not.toHaveBeenCalled();
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
+      expect(logger.error).toHaveBeenCalledWith(
         'Erreur middleware maintenance:',
         expect.any(Error)
       );
-
-      consoleErrorSpy.mockRestore();
     });
 
     it('devrait laisser passer en cas d\'erreur lors de la verification IP', async () => {
@@ -543,14 +543,10 @@ describe('checkMaintenance Middleware', () => {
 
       IpAutorisee.estAutorisee.mockRejectedValue(new Error('IP check failed'));
 
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
       await checkMaintenance(req, res, next);
 
       expect(next).toHaveBeenCalled();
       expect(res.status).not.toHaveBeenCalled();
-
-      consoleErrorSpy.mockRestore();
     });
   });
 });

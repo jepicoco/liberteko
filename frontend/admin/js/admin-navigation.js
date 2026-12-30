@@ -241,6 +241,14 @@ const MENU_ITEMS = [
         module: 'bibliotheque'
     },
     {
+        id: 'import-livres',
+        label: 'Import ISO/MARC',
+        icon: 'cloud-upload',
+        href: 'import-livres.html',
+        module: 'bibliotheque',
+        minRole: 'gestionnaire'
+    },
+    {
         id: 'films',
         label: 'Filmothèque',
         icon: 'film',
@@ -273,6 +281,28 @@ const MENU_ITEMS = [
         icon: 'graph-up',
         href: 'statistiques.html',
         minRole: 'benevole'  // Accessible aux benevoles et au-dessus
+    },
+    {
+        id: 'stock',
+        label: 'Stock',
+        icon: 'boxes',
+        href: 'stock.html',
+        minRole: 'benevole'  // Consultation pour les benevoles, modifications reservees aux gestionnaires (API)
+    },
+    {
+        id: 'inventaire',
+        label: 'Inventaire',
+        icon: 'upc-scan',
+        href: 'inventaire.html',
+        minRole: 'benevole'  // Les benevoles peuvent scanner, ouverture/cloture par un gestionnaire (API)
+    },
+    {
+        id: 'lots-bdp',
+        label: 'Lots BDP',
+        icon: 'box-seam',
+        href: 'lots-bdp.html',
+        module: 'bibliotheque',
+        minRole: 'gestionnaire'
     },
     {
         id: 'desherbage',

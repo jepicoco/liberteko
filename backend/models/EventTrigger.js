@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const logger = require('../utils/logger');
 
 module.exports = (sequelize) => {
   const EventTrigger = sequelize.define('EventTrigger', {
@@ -177,7 +178,7 @@ module.exports = (sequelize) => {
 
       return true;
     } catch (error) {
-      console.error('Erreur évaluation condition:', error);
+      logger.error('Erreur évaluation condition:', error);
       return false;
     }
   };

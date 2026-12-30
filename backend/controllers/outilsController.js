@@ -5,6 +5,8 @@
 
 const { sequelize } = require('../models');
 const bcrypt = require('bcrypt');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Helper pour exécuter une requête SQL en ignorant les erreurs de table inexistante
@@ -16,7 +18,7 @@ async function safeQuery(sql, options = {}) {
   } catch (error) {
     // Ignorer les erreurs de table inexistante (code 1146)
     if (error.original && error.original.errno === 1146) {
-      console.log(`[RESET] Table ignorée (n'existe pas): ${error.original.sqlMessage}`);
+      logger.info(`[RESET] Table ignorée (n'existe pas): ${error.original.sqlMessage}`);
       return false;
     }
     throw error;
@@ -252,7 +254,7 @@ exports.resetDatabase = async (req, res) => {
     await transaction.commit();
 
     // Log de l'opération
-    console.log(`[RESET DB] Admin ${req.user.email} a effectué un reset:`, results.operations);
+    logger.info(`[RESET DB] Admin ${req.user.email} a effectué un reset:`, results.operations);
 
     res.json({
       success: true,
@@ -262,10 +264,10 @@ exports.resetDatabase = async (req, res) => {
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur lors du reset de la base de données:', error);
+    logger.error('Erreur lors du reset de la base de données:', error);
     res.status(500).json({
       error: 'Erreur lors de la réinitialisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -332,10 +334,10 @@ exports.getResetStats = async (req, res) => {
     res.json(stats);
 
   } catch (error) {
-    console.error('Erreur lors de la récupération des stats:', error);
+    logger.error('Erreur lors de la récupération des stats:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

@@ -15,6 +15,8 @@ const {
 const { Op } = require('sequelize');
 const { getUserAllowedModules, hasModuleAccess, hasRoleLevel, MODULES, MODULE_MAPPING } = require('../middleware/checkRole');
 const { ROUTE_TO_MODULE } = require('../middleware/checkStructureModule');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Obtenir les modules accessibles pour les stats selon l'utilisateur ET la structure
@@ -281,10 +283,10 @@ const getDashboardStats = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get dashboard stats error:', error);
+    logger.error('Get dashboard stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -376,10 +378,10 @@ const getPopularItems = async (req, res) => {
 
     res.json({ modules: results });
   } catch (error) {
-    console.error('Get popular items error:', error);
+    logger.error('Get popular items error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -426,10 +428,10 @@ const getPopularGames = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Get popular games error:', error);
+    logger.error('Get popular games error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -480,10 +482,10 @@ const getActiveMembers = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Get active members error:', error);
+    logger.error('Get active members error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -543,10 +545,10 @@ const getLoanDurationStats = async (req, res) => {
       modules: accessibleModules
     });
   } catch (error) {
-    console.error('Get loan duration stats error:', error);
+    logger.error('Get loan duration stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -598,10 +600,10 @@ const getMonthlyStats = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Get monthly stats error:', error);
+    logger.error('Get monthly stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -694,10 +696,10 @@ const getCategoryStats = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Get category stats error:', error);
+    logger.error('Get category stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -773,10 +775,10 @@ const getCotisationsStats = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Get cotisations stats error:', error);
+    logger.error('Get cotisations stats error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -873,8 +875,8 @@ const getNeverBorrowed = async (req, res) => {
       structure_id: structure?.id || null
     });
   } catch (error) {
-    console.error('Get never borrowed error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get never borrowed error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
@@ -922,8 +924,8 @@ const getNouveautesStats = async (req, res) => {
 
     res.json({ items, module: moduleCode, months: parseInt(months) });
   } catch (error) {
-    console.error('Get nouveautes stats error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get nouveautes stats error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 
@@ -969,8 +971,8 @@ const getEditeursStats = async (req, res) => {
 
     res.json({ editeurs, module: moduleCode });
   } catch (error) {
-    console.error('Get editeurs stats error:', error);
-    res.status(500).json({ error: 'Server error', message: error.message });
+    logger.error('Get editeurs stats error:', error);
+    res.status(500).json({ error: 'Server error', message: safeErrorMessage(error) });
   }
 };
 

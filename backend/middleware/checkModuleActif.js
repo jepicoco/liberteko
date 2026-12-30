@@ -4,6 +4,7 @@
  */
 
 const { ModuleActif } = require('../models');
+const logger = require('../utils/logger');
 
 // Cache des modules actifs (5 minutes)
 let modulesCache = null;
@@ -35,7 +36,7 @@ async function getModulesActifs() {
 
     return modulesCache;
   } catch (error) {
-    console.error('Erreur chargement modules actifs:', error);
+    logger.error('Erreur chargement modules actifs:', error);
     // En cas d'erreur, retourner cache existant ou objet vide
     return modulesCache || {};
   }
@@ -79,7 +80,7 @@ const checkModuleActif = (moduleCode) => {
 
       next();
     } catch (error) {
-      console.error('Erreur verification module actif:', error);
+      logger.error('Erreur verification module actif:', error);
       // En cas d'erreur, laisser passer (fail-open pour ne pas bloquer)
       next();
     }
@@ -109,7 +110,7 @@ const checkAnyModuleActif = (moduleCodes) => {
 
       next();
     } catch (error) {
-      console.error('Erreur verification modules actifs:', error);
+      logger.error('Erreur verification modules actifs:', error);
       next();
     }
   };

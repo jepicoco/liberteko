@@ -23,6 +23,7 @@
 const path = require('path');
 const fs = require('fs');
 const { ParametresFront } = require('../models');
+const logger = require('../utils/logger');
 
 // Cache du thème actif (refresh toutes les 5 minutes)
 let activeThemeCache = {
@@ -82,7 +83,7 @@ async function getActiveThemeCode() {
     activeThemeCache = { code: themeCode, timestamp: now };
     return themeCode;
   } catch (error) {
-    console.error('Erreur récupération thème actif:', error.message);
+    logger.error('Erreur récupération thème actif:', error.message);
     return 'default';
   }
 }
@@ -112,7 +113,7 @@ function createThemeStructure(themeCode, basePath) {
   dirs.forEach(dir => {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
-      console.log(`📁 Dossier créé: ${dir}`);
+      logger.info(`📁 Dossier créé: ${dir}`);
     }
   });
 
@@ -177,31 +178,31 @@ function createThemeResolverMiddleware(frontendPath) {
     // Utiliser req.targetPage si défini (routes paramétrées), sinon extraire du path
     const requestedFile = req.targetPage || (req.path === '/' ? 'index.html' : req.path.substring(1));
 
-    console.log(`[ThemeResolver] Request: ${req.path} -> ${requestedFile}`);
+    logger.info(`[ThemeResolver] Request: ${req.path} -> ${requestedFile}`);
 
     if (!OVERRIDABLE_PAGES.includes(requestedFile)) {
-      console.log(`[ThemeResolver] Not overridable, skipping`);
+      logger.info(`[ThemeResolver] Not overridable, skipping`);
       return next();
     }
 
     try {
       const themeCode = await getActiveThemeCode();
-      console.log(`[ThemeResolver] Active theme: ${themeCode}`);
+      logger.info(`[ThemeResolver] Active theme: ${themeCode}`);
 
       if (themeCode) {
         const themeFilePath = getThemeFilePath(themeCode, requestedFile, frontendPath);
-        console.log(`[ThemeResolver] Theme file path: ${themeFilePath}`);
+        logger.info(`[ThemeResolver] Theme file path: ${themeFilePath}`);
 
         if (themeFilePath) {
           // Le fichier existe dans le thème, on le sert
-          console.log(`[ThemeResolver] Serving theme file: ${themeFilePath}`);
+          logger.info(`[ThemeResolver] Serving theme file: ${themeFilePath}`);
           return res.sendFile(themeFilePath);
         }
       }
 
       // Fallback : servir le fichier par défaut depuis frontend/
       const defaultFilePath = path.join(frontendPath, requestedFile);
-      console.log(`[ThemeResolver] Fallback to default: ${defaultFilePath}`);
+      logger.info(`[ThemeResolver] Fallback to default: ${defaultFilePath}`);
       if (fs.existsSync(defaultFilePath)) {
         return res.sendFile(defaultFilePath);
       }
@@ -209,7 +210,7 @@ function createThemeResolverMiddleware(frontendPath) {
       // Si le fichier par défaut n'existe pas non plus, 404
       next();
     } catch (error) {
-      console.error('Erreur theme resolver:', error.message);
+      logger.error('Erreur theme resolver:', error.message);
       next();
     }
   };
@@ -249,7 +250,7 @@ function createThemeStaticMiddleware(frontendPath) {
 
       res.status(404).json({ error: 'Fichier non trouvé' });
     } catch (error) {
-      console.error('Erreur theme static:', error.message);
+      logger.error('Erreur theme static:', error.message);
       res.status(500).json({ error: 'Erreur serveur' });
     }
   };

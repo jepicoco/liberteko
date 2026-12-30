@@ -558,6 +558,7 @@
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
   <script src="/vendor/html5-qrcode/html5-qrcode.min.js"></script>
+  <script src="js/utils.js"></script>
   <script src="js/api-admin.js"></script>
   <script src="js/auth-admin.js"></script>
   <script src="js/admin-navigation.js"></script>
@@ -1517,20 +1518,6 @@
       searchTimeout = setTimeout(loadReservations, 400);
     }
 
-    // ==================== TOAST ====================
-    function showToast(message, type = 'info') {
-      const Toast = Swal.mixin({
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 3000,
-        timerProgressBar: true
-      });
-      Toast.fire({
-        icon: type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info',
-        title: message
-      });
-    }
 
     // ==================== AJOUT RESERVATION ====================
 

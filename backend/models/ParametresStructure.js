@@ -35,7 +35,7 @@ module.exports = (sequelize) => {
       type: DataTypes.STRING(20),
       allowNull: true,
       validate: {
-        is: /^[\d\s\-\+\(\)]+$/
+        is: /^[\d\s\-+()]+$/
       }
     },
     email: {

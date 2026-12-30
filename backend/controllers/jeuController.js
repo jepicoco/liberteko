@@ -5,10 +5,16 @@ const {
   Gamme, EmplacementJeu,
   JeuCategorie, JeuTheme, JeuMecanisme, JeuLangue,
   JeuEditeur, JeuAuteur, JeuIllustrateur,
-  JeuEan
+  JeuEan,
+  sequelize
 } = require('../models');
 const { Op } = require('sequelize');
 const eanLookupService = require('../services/eanLookupService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
+const { clampLimit } = require('../utils/pagination');
+const { withTransaction } = require('../utils/transaction');
+const { syncManyToMany } = require('../utils/relationsSync');
 
 // Configuration des includes pour les associations
 const INCLUDE_REFS = [
@@ -83,8 +89,8 @@ const getAllJeux = async (req, res) => {
     // Configuration de la requête
     const queryOptions = {
       where,
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit: clampLimit(limit),
+      offset: parseInt(offset) || 0,
       order: [['titre', 'ASC']],
       distinct: true
     };
@@ -138,15 +144,15 @@ const getAllJeux = async (req, res) => {
       pagination: {
         total: count,
         page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(count / limit)
+        limit: clampLimit(limit),
+        totalPages: Math.ceil(count / clampLimit(limit))
       }
     });
   } catch (error) {
-    console.error('Get jeux error:', error);
+    logger.error('Get jeux error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -189,10 +195,10 @@ const getJeuById = async (req, res) => {
 
     res.json({ jeu });
   } catch (error) {
-    console.error('Get jeu error:', error);
+    logger.error('Get jeu error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -200,75 +206,34 @@ const getJeuById = async (req, res) => {
 /**
  * Synchronise les relations many-to-many pour un jeu
  */
-async function syncJeuRelations(jeu, data) {
-  // Catégories
-  if (data.categorie_ids !== undefined) {
-    await JeuCategorie.destroy({ where: { jeu_id: jeu.id } });
-    if (data.categorie_ids && data.categorie_ids.length > 0) {
-      await JeuCategorie.bulkCreate(
-        data.categorie_ids.map(id => ({ jeu_id: jeu.id, categorie_id: id }))
-      );
-    }
-  }
+// Relations many-to-many d'un jeu : clé du payload → table de jonction + colonne cible
+const JEU_RELATIONS = [
+  { key: 'categorie_ids', model: JeuCategorie, targetField: 'categorie_id' },
+  { key: 'theme_ids', model: JeuTheme, targetField: 'theme_id' },
+  { key: 'mecanisme_ids', model: JeuMecanisme, targetField: 'mecanisme_id' },
+  { key: 'langue_ids', model: JeuLangue, targetField: 'langue_id' },
+  { key: 'editeur_ids', model: JeuEditeur, targetField: 'editeur_id' },
+  { key: 'auteur_ids', model: JeuAuteur, targetField: 'auteur_id' },
+  { key: 'illustrateur_ids', model: JeuIllustrateur, targetField: 'illustrateur_id' }
+];
 
-  // Thèmes
-  if (data.theme_ids !== undefined) {
-    await JeuTheme.destroy({ where: { jeu_id: jeu.id } });
-    if (data.theme_ids && data.theme_ids.length > 0) {
-      await JeuTheme.bulkCreate(
-        data.theme_ids.map(id => ({ jeu_id: jeu.id, theme_id: id }))
-      );
-    }
-  }
-
-  // Mécanismes
-  if (data.mecanisme_ids !== undefined) {
-    await JeuMecanisme.destroy({ where: { jeu_id: jeu.id } });
-    if (data.mecanisme_ids && data.mecanisme_ids.length > 0) {
-      await JeuMecanisme.bulkCreate(
-        data.mecanisme_ids.map(id => ({ jeu_id: jeu.id, mecanisme_id: id }))
-      );
-    }
-  }
-
-  // Langues
-  if (data.langue_ids !== undefined) {
-    await JeuLangue.destroy({ where: { jeu_id: jeu.id } });
-    if (data.langue_ids && data.langue_ids.length > 0) {
-      await JeuLangue.bulkCreate(
-        data.langue_ids.map(id => ({ jeu_id: jeu.id, langue_id: id }))
-      );
-    }
-  }
-
-  // Éditeurs
-  if (data.editeur_ids !== undefined) {
-    await JeuEditeur.destroy({ where: { jeu_id: jeu.id } });
-    if (data.editeur_ids && data.editeur_ids.length > 0) {
-      await JeuEditeur.bulkCreate(
-        data.editeur_ids.map(id => ({ jeu_id: jeu.id, editeur_id: id }))
-      );
-    }
-  }
-
-  // Auteurs
-  if (data.auteur_ids !== undefined) {
-    await JeuAuteur.destroy({ where: { jeu_id: jeu.id } });
-    if (data.auteur_ids && data.auteur_ids.length > 0) {
-      await JeuAuteur.bulkCreate(
-        data.auteur_ids.map(id => ({ jeu_id: jeu.id, auteur_id: id }))
-      );
-    }
-  }
-
-  // Illustrateurs
-  if (data.illustrateur_ids !== undefined) {
-    await JeuIllustrateur.destroy({ where: { jeu_id: jeu.id } });
-    if (data.illustrateur_ids && data.illustrateur_ids.length > 0) {
-      await JeuIllustrateur.bulkCreate(
-        data.illustrateur_ids.map(id => ({ jeu_id: jeu.id, illustrateur_id: id }))
-      );
-    }
+/**
+ * Synchronise les relations many-to-many d'un jeu.
+ * Une clé absente du payload laisse la relation inchangée ; un tableau vide la vide.
+ * @param {Object} jeu - instance Jeu
+ * @param {Object} data - payload contenant les tableaux *_ids
+ * @param {import('sequelize').Transaction} [transaction]
+ */
+async function syncJeuRelations(jeu, data, transaction) {
+  for (const relation of JEU_RELATIONS) {
+    if (data[relation.key] === undefined) continue;
+    await syncManyToMany(relation.model, {
+      ownerField: 'jeu_id',
+      ownerId: jeu.id,
+      targetField: relation.targetField,
+      ids: data[relation.key],
+      transaction
+    });
   }
 }
 
@@ -277,11 +242,11 @@ async function syncJeuRelations(jeu, data) {
  * @param {number} jeuId - ID du jeu
  * @param {Array} eans - Liste des EAN [{ean, principal, id?}, ...]
  */
-async function syncJeuEans(jeuId, eans) {
+async function syncJeuEans(jeuId, eans, transaction) {
   if (!eans || !Array.isArray(eans)) return;
 
   // Recuperer les EAN existants pour ce jeu
-  const existingEans = await JeuEan.findAll({ where: { jeu_id: jeuId } });
+  const existingEans = await JeuEan.findAll({ where: { jeu_id: jeuId }, transaction });
   const existingEanMap = new Map(existingEans.map(e => [e.ean, e]));
 
   // EAN a garder (presents dans la nouvelle liste)
@@ -290,7 +255,7 @@ async function syncJeuEans(jeuId, eans) {
   // Supprimer les EAN qui ne sont plus dans la liste
   for (const existing of existingEans) {
     if (!newEanSet.has(existing.ean)) {
-      await existing.destroy();
+      await existing.destroy({ transaction });
     }
   }
 
@@ -304,7 +269,7 @@ async function syncJeuEans(jeuId, eans) {
       // Mettre a jour si le statut principal a change
       if (existing.principal !== eanData.principal) {
         existing.principal = eanData.principal;
-        await existing.save();
+        await existing.save({ transaction });
       }
     } else {
       // Creer le nouvel EAN (ignorer si deja utilise par un autre jeu)
@@ -314,13 +279,13 @@ async function syncJeuEans(jeuId, eans) {
           ean: eanValue,
           principal: eanData.principal || false,
           source: 'manuel'
-        });
+        }, { transaction });
       } catch (error) {
         if (!error.message.includes('Duplicate') && !error.message.includes('UNIQUE')) {
           throw error;
         }
         // EAN deja utilise par un autre jeu - ignorer silencieusement
-        console.warn(`EAN ${eanValue} deja utilise par un autre jeu`);
+        logger.warn(`EAN ${eanValue} deja utilise par un autre jeu`);
       }
     }
   }
@@ -357,72 +322,77 @@ const createJeu = async (req, res) => {
       });
     }
 
-    const jeu = await Jeu.create({
-      titre,
-      sous_titre,
-      type_jeu,
-      // Champs texte (rétrocompatibilité)
-      editeur,
-      auteur,
-      illustrateur,
-      // Champs multi-valeurs texte (rétrocompatibilité)
-      categories: categorie || categories,
-      themes,
-      mecanismes,
-      langues,
-      // Infos de base
-      annee_sortie,
-      age_min,
-      nb_joueurs_min,
-      nb_joueurs_max,
-      duree_partie,
-      univers,
-      // Physique
-      dimensions,
-      poids,
-      // Prix
-      prix_indicatif,
-      prix_achat,
-      gratuit,
-      // Gestion
-      description,
-      regles_url,
-      image_url,
-      statut: 'disponible',
-      etat,
-      emplacement,
-      emplacement_id,
-      gamme_id,
-      date_acquisition,
-      proprietaire,
-      cadeau,
-      // Flags
-      prive,
-      protege,
-      organise,
-      personnalise,
-      figurines_peintes,
-      // Notes
-      notes,
-      reference,
-      referent,
-      // Identifiants externes
-      ean,
-      id_externe,
-      // Structure proprietaire
-      structure_id: req.structureId || null
-    });
+    // Création + relations dans une même transaction (tout ou rien)
+    const jeu = await withTransaction(sequelize, async (transaction) => {
+      const nouveauJeu = await Jeu.create({
+        titre,
+        sous_titre,
+        type_jeu,
+        // Champs texte (rétrocompatibilité)
+        editeur,
+        auteur,
+        illustrateur,
+        // Champs multi-valeurs texte (rétrocompatibilité)
+        categories: categorie || categories,
+        themes,
+        mecanismes,
+        langues,
+        // Infos de base
+        annee_sortie,
+        age_min,
+        nb_joueurs_min,
+        nb_joueurs_max,
+        duree_partie,
+        univers,
+        // Physique
+        dimensions,
+        poids,
+        // Prix
+        prix_indicatif,
+        prix_achat,
+        gratuit,
+        // Gestion
+        description,
+        regles_url,
+        image_url,
+        statut: 'disponible',
+        etat,
+        emplacement,
+        emplacement_id,
+        gamme_id,
+        date_acquisition,
+        proprietaire,
+        cadeau,
+        // Flags
+        prive,
+        protege,
+        organise,
+        personnalise,
+        figurines_peintes,
+        // Notes
+        notes,
+        reference,
+        referent,
+        // Identifiants externes
+        ean,
+        id_externe,
+        // Structure proprietaire
+        structure_id: req.structureId || null
+      }, { transaction });
 
-    // Synchroniser les relations many-to-many
-    await syncJeuRelations(jeu, {
-      categorie_ids, theme_ids, mecanisme_ids, langue_ids,
-      editeur_ids, auteur_ids, illustrateur_ids
-    });
+      // Synchroniser les relations many-to-many
+      await syncJeuRelations(nouveauJeu, {
+        categorie_ids, theme_ids, mecanisme_ids, langue_ids,
+        editeur_ids, auteur_ids, illustrateur_ids
+      }, transaction);
 
-    // Synchroniser les EAN multiples
-    if (eans && eans.length > 0) {
-      await syncJeuEans(jeu.id, eans);
-    }
+      // Synchroniser les EAN multiples
+      if (eans && eans.length > 0) {
+        await syncJeuEans(nouveauJeu.id, eans, transaction);
+      }
+
+      return nouveauJeu;
+    });
 
     // Recharger avec les associations
     const jeuComplet = await Jeu.findByPk(jeu.id, {
@@ -434,7 +404,7 @@ const createJeu = async (req, res) => {
       jeu: jeuComplet
     });
   } catch (error) {
-    console.error('Create jeu error:', error);
+    logger.error('Create jeu error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -445,7 +415,7 @@ const createJeu = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -535,18 +505,21 @@ const updateJeu = async (req, res) => {
     if (ean !== undefined) jeu.ean = ean;
     if (id_externe !== undefined) jeu.id_externe = id_externe;
 
-    await jeu.save();
+    // Sauvegarde + relations dans une même transaction (tout ou rien)
+    await withTransaction(sequelize, async (transaction) => {
+      await jeu.save({ transaction });
 
-    // Synchroniser les relations many-to-many
-    await syncJeuRelations(jeu, {
-      categorie_ids, theme_ids, mecanisme_ids, langue_ids,
-      editeur_ids, auteur_ids, illustrateur_ids
+      // Synchroniser les relations many-to-many
+      await syncJeuRelations(jeu, {
+        categorie_ids, theme_ids, mecanisme_ids, langue_ids,
+        editeur_ids, auteur_ids, illustrateur_ids
+      }, transaction);
+
+      // Synchroniser les EAN multiples
+      if (eans !== undefined) {
+        await syncJeuEans(jeu.id, eans, transaction);
+      }
     });
-
-    // Synchroniser les EAN multiples
-    if (eans !== undefined) {
-      await syncJeuEans(jeu.id, eans);
-    }
 
     // Recharger avec les associations
     const jeuComplet = await Jeu.findByPk(jeu.id, {
@@ -558,7 +531,7 @@ const updateJeu = async (req, res) => {
       jeu: jeuComplet
     });
   } catch (error) {
-    console.error('Update jeu error:', error);
+    logger.error('Update jeu error:', error);
 
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
@@ -569,7 +542,7 @@ const updateJeu = async (req, res) => {
 
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -612,10 +585,10 @@ const deleteJeu = async (req, res) => {
       message: 'Jeu deleted successfully'
     });
   } catch (error) {
-    console.error('Delete jeu error:', error);
+    logger.error('Delete jeu error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -662,10 +635,10 @@ const getCategories = async (req, res) => {
       categoriesRef: categories.map((nom, idx) => ({ id: idx + 1, nom }))
     });
   } catch (error) {
-    console.error('Get categories error:', error);
+    logger.error('Get categories error:', error);
     res.status(500).json({
       error: 'Server error',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -689,10 +662,10 @@ const lookupEAN = async (req, res) => {
     let result;
 
     if (ean) {
-      console.log(`[API] Lookup EAN: ${ean}`);
+      logger.info(`[API] Lookup EAN: ${ean}`);
       result = await eanLookupService.lookupEAN(ean);
     } else {
-      console.log(`[API] Lookup Title: ${title}`);
+      logger.info(`[API] Lookup Title: ${title}`);
       result = await eanLookupService.lookupByTitle(title);
     }
 
@@ -711,7 +684,7 @@ const lookupEAN = async (req, res) => {
     res.json(result);
 
   } catch (error) {
-    console.error('Lookup EAN error:', error);
+    logger.error('Lookup EAN error:', error);
     // Retourner un resultat non-trouve plutot qu'une erreur 500
     res.json({
       found: false,

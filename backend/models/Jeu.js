@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const logger = require('../utils/logger');
 
 module.exports = (sequelize) => {
   const Jeu = sequelize.define('Jeu', {
@@ -320,7 +321,7 @@ module.exports = (sequelize) => {
             await codeBarreService.assignCode('jeu', jeu.code_barre, jeu.id);
           } catch (err) {
             // Si erreur (code deja utilise, etc.), on log mais on ne bloque pas
-            console.warn(`Avertissement assignation code-barre jeu: ${err.message}`);
+            logger.warn(`Avertissement assignation code-barre jeu: ${err.message}`);
           }
         } else {
           // Generer un code automatiquement: JEU + 8-digit padded ID

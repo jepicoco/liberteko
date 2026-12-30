@@ -4,6 +4,8 @@ const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
 const pdfService = require('../services/pdfService');
 const charteValidationService = require('../services/charteValidationService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Récupérer toutes les cotisations
@@ -13,7 +15,7 @@ exports.getAllCotisations = async (req, res) => {
     // Support adherent_id pour rétrocompatibilité frontend
     const { adherent_id, utilisateur_id, statut, annee, structure_id } = req.query;
 
-    let where = {};
+    const where = {};
 
     // Filtrer par structure
     if (structure_id) {
@@ -87,10 +89,10 @@ exports.getAllCotisations = async (req, res) => {
 
     res.json(cotisationsWithAlias);
   } catch (error) {
-    console.error('Erreur lors de la récupération des cotisations:', error);
+    logger.error('Erreur lors de la récupération des cotisations:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération des cotisations',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -132,10 +134,10 @@ exports.getCotisationById = async (req, res) => {
 
     res.json(data);
   } catch (error) {
-    console.error('Erreur lors de la récupération de la cotisation:', error);
+    logger.error('Erreur lors de la récupération de la cotisation:', error);
     res.status(500).json({
       error: 'Erreur lors de la récupération de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -308,7 +310,7 @@ exports.createCotisation = async (req, res) => {
       await eventTriggerService.triggerCotisationCreated(cotisation, utilisateur);
 // console.('Event COTISATION_CREATED déclenché pour cotisation:', cotisation.id);
     } catch (eventError) {
-      console.error('Erreur déclenchement événement:', eventError);
+      logger.error('Erreur déclenchement événement:', eventError);
       // Ne pas bloquer la création si l'événement échoue
     }
 
@@ -319,11 +321,11 @@ exports.createCotisation = async (req, res) => {
         const needsValidation = await charteValidationService.verifierRevalidationNecessaire(userId);
         if (needsValidation) {
           await charteValidationService.initierValidation(userId, cotisation.id);
-          console.log('Validation charte initiée pour utilisateur:', userId);
+          logger.info('Validation charte initiée pour utilisateur:', userId);
         }
       }
     } catch (charteError) {
-      console.error('Erreur initiation validation charte:', charteError);
+      logger.error('Erreur initiation validation charte:', charteError);
       // Ne pas bloquer la création si la validation charte échoue
     }
 
@@ -353,10 +355,10 @@ exports.createCotisation = async (req, res) => {
 
     res.status(201).json(data);
   } catch (error) {
-    console.error('Erreur lors de la création de la cotisation:', error);
+    logger.error('Erreur lors de la création de la cotisation:', error);
     res.status(500).json({
       error: 'Erreur lors de la création de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -398,10 +400,10 @@ exports.updateCotisation = async (req, res) => {
 
     res.json(data);
   } catch (error) {
-    console.error('Erreur lors de la mise à jour de la cotisation:', error);
+    logger.error('Erreur lors de la mise à jour de la cotisation:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -435,10 +437,10 @@ exports.annulerCotisation = async (req, res) => {
       cotisation
     });
   } catch (error) {
-    console.error('Erreur lors de l\'annulation de la cotisation:', error);
+    logger.error('Erreur lors de l\'annulation de la cotisation:', error);
     res.status(500).json({
       error: 'Erreur lors de l\'annulation de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -471,10 +473,10 @@ exports.deleteCotisation = async (req, res) => {
       message: 'Cotisation supprimée avec succès'
     });
   } catch (error) {
-    console.error('Erreur lors de la suppression de la cotisation:', error);
+    logger.error('Erreur lors de la suppression de la cotisation:', error);
     res.status(500).json({
       error: 'Erreur lors de la suppression de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -531,10 +533,10 @@ exports.verifierCotisationActive = async (req, res) => {
       });
     }
   } catch (error) {
-    console.error('Erreur lors de la vérification de la cotisation:', error);
+    logger.error('Erreur lors de la vérification de la cotisation:', error);
     res.status(500).json({
       error: 'Erreur lors de la vérification de la cotisation',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -564,10 +566,10 @@ exports.mettreAJourStatutsExpires = async (req, res) => {
       count
     });
   } catch (error) {
-    console.error('Erreur lors de la mise à jour des statuts:', error);
+    logger.error('Erreur lors de la mise à jour des statuts:', error);
     res.status(500).json({
       error: 'Erreur lors de la mise à jour des statuts',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -625,10 +627,10 @@ exports.getStatistiques = async (req, res) => {
       montant_total: Math.round(montantTotal * 100) / 100
     });
   } catch (error) {
-    console.error('Erreur lors du calcul des statistiques:', error);
+    logger.error('Erreur lors du calcul des statistiques:', error);
     res.status(500).json({
       error: 'Erreur lors du calcul des statistiques',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -677,21 +679,21 @@ exports.genererRecuPDF = async (req, res) => {
     // Télécharger le fichier
     res.download(filepath, filename, (err) => {
       if (err) {
-        console.error('Erreur lors du téléchargement du PDF:', err);
+        logger.error('Erreur lors du téléchargement du PDF:', err);
         if (!res.headersSent) {
           res.status(500).json({
             error: 'Erreur lors du téléchargement du PDF',
-            message: err.message
+            message: safeErrorMessage(err)
           });
         }
       }
     });
 
   } catch (error) {
-    console.error('Erreur lors de la génération du reçu PDF:', error);
+    logger.error('Erreur lors de la génération du reçu PDF:', error);
     res.status(500).json({
       error: 'Erreur lors de la génération du reçu PDF',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

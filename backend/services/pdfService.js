@@ -669,110 +669,112 @@ class PDFService {
    * @returns {Promise<Buffer>} - Buffer du PDF
    */
   async generateBarcodeLabels(lot) {
-    return new Promise(async (resolve, reject) => {
-      try {
-        // Récupérer le nom de la structure
-        const { ParametresStructure } = require('../models');
-        let structureName = 'Ludothèque';
+    return new Promise((resolve, reject) => {
+      (async () => {
         try {
-          const params = await ParametresStructure.findOne();
-          if (params?.nom_structure) {
-            structureName = params.nom_structure;
+          // Récupérer le nom de la structure
+          const { ParametresStructure } = require('../models');
+          let structureName = 'Ludothèque';
+          try {
+            const params = await ParametresStructure.findOne();
+            if (params?.nom_structure) {
+              structureName = params.nom_structure;
+            }
+          } catch (e) {
+            // Utiliser le nom par défaut
           }
-        } catch (e) {
-          // Utiliser le nom par défaut
-        }
 
-        // Configuration de la page A4
-        const pageWidth = 595.28;   // A4 width in points
-        const pageHeight = 841.89;  // A4 height in points
-        const margin = 30;
+          // Configuration de la page A4
+          const pageWidth = 595.28;   // A4 width in points
+          const pageHeight = 841.89;  // A4 height in points
+          const margin = 30;
 
-        // Configuration des étiquettes (2 colonnes x 5 lignes = 10 par page)
-        const cols = 2;
-        const rows = 5;
-        const labelsPerPage = cols * rows;
+          // Configuration des étiquettes (2 colonnes x 5 lignes = 10 par page)
+          const cols = 2;
+          const rows = 5;
+          const labelsPerPage = cols * rows;
 
-        // Calculer les dimensions des étiquettes
-        const labelWidth = (pageWidth - margin * 2 - 20) / cols;  // 20 = espace entre colonnes
-        const labelHeight = (pageHeight - margin * 2 - 40) / rows; // 40 = espaces entre lignes
+          // Calculer les dimensions des étiquettes
+          const labelWidth = (pageWidth - margin * 2 - 20) / cols;  // 20 = espace entre colonnes
+          const labelHeight = (pageHeight - margin * 2 - 40) / rows; // 40 = espaces entre lignes
 
-        // Créer le document PDF
-        const doc = new PDFDocument({
-          size: 'A4',
-          margins: { top: margin, bottom: margin, left: margin, right: margin }
-        });
+          // Créer le document PDF
+          const doc = new PDFDocument({
+            size: 'A4',
+            margins: { top: margin, bottom: margin, left: margin, right: margin }
+          });
 
-        // Buffer pour stocker le PDF
-        const chunks = [];
-        doc.on('data', chunk => chunks.push(chunk));
-        doc.on('end', () => resolve(Buffer.concat(chunks)));
-        doc.on('error', reject);
+          // Buffer pour stocker le PDF
+          const chunks = [];
+          doc.on('data', chunk => chunks.push(chunk));
+          doc.on('end', () => resolve(Buffer.concat(chunks)));
+          doc.on('error', reject);
 
-        // Informations du module (pour l'en-tête de page uniquement)
-        const moduleLabels = {
-          utilisateur: 'Usagers',
-          jeu: 'Jeux',
-          livre: 'Livres',
-          film: 'Films',
-          disque: 'Disques'
-        };
-        const moduleLabel = moduleLabels[lot.module] || lot.module;
+          // Informations du module (pour l'en-tête de page uniquement)
+          const moduleLabels = {
+            utilisateur: 'Usagers',
+            jeu: 'Jeux',
+            livre: 'Livres',
+            film: 'Films',
+            disque: 'Disques'
+          };
+          const moduleLabel = moduleLabels[lot.module] || lot.module;
 
-        // Couleurs par module pour le bandeau
-        const moduleColors = {
-          utilisateur: '#0d6efd',  // Bleu
-          jeu: '#6f42c1',          // Violet
-          livre: '#20c997',        // Turquoise
-          film: '#fd7e14',         // Orange
-          disque: '#e83e8c'        // Rose
-        };
-        const moduleColor = moduleColors[lot.module] || '#6c757d';
+          // Couleurs par module pour le bandeau
+          const moduleColors = {
+            utilisateur: '#0d6efd',  // Bleu
+            jeu: '#6f42c1',          // Violet
+            livre: '#20c997',        // Turquoise
+            film: '#fd7e14',         // Orange
+            disque: '#e83e8c'        // Rose
+          };
+          const moduleColor = moduleColors[lot.module] || '#6c757d';
 
-        // Filtrer les codes à imprimer (seulement les reserves)
-        const codesToPrint = lot.codes.filter(c => c.statut === 'reserve');
+          // Filtrer les codes à imprimer (seulement les reserves)
+          const codesToPrint = lot.codes.filter(c => c.statut === 'reserve');
 
-        // Générer les étiquettes
-        let currentIndex = 0;
-        let pageNum = 0;
-        const totalPages = Math.ceil(codesToPrint.length / labelsPerPage);
+          // Générer les étiquettes
+          let currentIndex = 0;
+          let pageNum = 0;
+          const totalPages = Math.ceil(codesToPrint.length / labelsPerPage);
 
-        while (currentIndex < codesToPrint.length) {
-          // Ajouter une nouvelle page (sauf pour la première)
-          if (pageNum > 0) {
-            doc.addPage();
-          }
-          pageNum++;
+          while (currentIndex < codesToPrint.length) {
+            // Ajouter une nouvelle page (sauf pour la première)
+            if (pageNum > 0) {
+              doc.addPage();
+            }
+            pageNum++;
 
-          // En-tête de page
-          const headerLeft = `${structureName} - ${moduleLabel} - Lot #${lot.id}`;
-          const headerRight = `Page ${pageNum}/${totalPages} - ${codesToPrint.length} étiquettes - ${this.formatDate(new Date())}`;
+            // En-tête de page
+            const headerLeft = `${structureName} - ${moduleLabel} - Lot #${lot.id}`;
+            const headerRight = `Page ${pageNum}/${totalPages} - ${codesToPrint.length} étiquettes - ${this.formatDate(new Date())}`;
 
-          doc.fontSize(8)
-             .font('Helvetica')
-             .fillColor('#666666')
-             .text(headerLeft, margin, margin - 15)
-             .text(headerRight, margin, margin - 15, { align: 'right', width: pageWidth - margin * 2 });
+            doc.fontSize(8)
+               .font('Helvetica')
+               .fillColor('#666666')
+               .text(headerLeft, margin, margin - 15)
+               .text(headerRight, margin, margin - 15, { align: 'right', width: pageWidth - margin * 2 });
 
-          // Générer les étiquettes de cette page
-          for (let row = 0; row < rows && currentIndex < codesToPrint.length; row++) {
-            for (let col = 0; col < cols && currentIndex < codesToPrint.length; col++) {
-              const code = codesToPrint[currentIndex];
-              const x = margin + col * (labelWidth + 10);
-              const y = margin + row * (labelHeight + 8);
+            // Générer les étiquettes de cette page
+            for (let row = 0; row < rows && currentIndex < codesToPrint.length; row++) {
+              for (let col = 0; col < cols && currentIndex < codesToPrint.length; col++) {
+                const code = codesToPrint[currentIndex];
+                const x = margin + col * (labelWidth + 10);
+                const y = margin + row * (labelHeight + 8);
 
-              await this.drawLabel(doc, code.code_barre, structureName, moduleColor, x, y, labelWidth, labelHeight);
+                await this.drawLabel(doc, code.code_barre, structureName, moduleColor, x, y, labelWidth, labelHeight);
 
-              currentIndex++;
+                currentIndex++;
+              }
             }
           }
+
+          doc.end();
+
+        } catch (error) {
+          reject(error);
         }
-
-        doc.end();
-
-      } catch (error) {
-        reject(error);
-      }
+      })();
     });
   }
 

@@ -5,6 +5,7 @@
 const codeBarreService = require('../services/codeBarreService');
 const pdfService = require('../services/pdfService');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 // Modules autorises
 const VALID_MODULES = ['utilisateur', 'jeu', 'livre', 'film', 'disque'];
@@ -175,7 +176,7 @@ exports.getAllParametres = async (req, res) => {
     logger.error('Erreur getAllParametres:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -250,7 +251,7 @@ exports.getLots = async (req, res) => {
     logger.error('Erreur getLots:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -311,7 +312,7 @@ exports.printLot = async (req, res) => {
     logger.error('Erreur printLot:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -440,7 +441,7 @@ exports.getAvailableCodes = async (req, res) => {
     logger.error('Erreur getAvailableCodes:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -470,7 +471,7 @@ exports.validateScannedCode = async (req, res) => {
     logger.error('Erreur validateScannedCode:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -597,7 +598,7 @@ exports.getTokens = async (req, res) => {
     logger.error('Erreur getTokens:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -645,7 +646,7 @@ exports.getStats = async (req, res) => {
     logger.error('Erreur getStats:', error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };

@@ -6,6 +6,7 @@
 const { Op } = require('sequelize');
 const { sequelize, ConfigurationQuotientFamilial, TrancheQuotientFamilial, TrancheQFValeur, TypeTarif } = require('../models');
 const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Liste tous les baremes QF
@@ -205,7 +206,7 @@ exports.create = async (req, res) => {
   } catch (error) {
     await t.rollback();
     logger.error(`Erreur creation bareme QF: ${error.message}`);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -319,7 +320,7 @@ exports.update = async (req, res) => {
   } catch (error) {
     await t.rollback();
     logger.error(`Erreur modification bareme QF: ${error.message}`);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 
@@ -438,7 +439,7 @@ exports.duplicate = async (req, res) => {
   } catch (error) {
     await t.rollback();
     logger.error(`Erreur duplication bareme QF: ${error.message}`);
-    res.status(500).json({ error: 'Erreur serveur', message: error.message });
+    res.status(500).json({ error: 'Erreur serveur', message: safeErrorMessage(error) });
   }
 };
 

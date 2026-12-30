@@ -12,6 +12,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 const { Op } = require('sequelize');
 const { Reservation, Utilisateur, Jeu, Livre, Film, Disque, sequelize } = require('../models');
 const eventTriggerService = require('../services/eventTriggerService');
+const logger = require('../utils/logger');
 
 // Nombre de jours avant expiration pour envoyer le rappel
 const JOURS_AVANT_RAPPEL = 3;
@@ -23,7 +24,7 @@ class ReservationRappelsJob {
    * Par defaut: J-3 avant expiration
    */
   async sendRappelsAvantExpiration() {
-    console.log(`[ReservationRappels] Envoi des rappels J-${JOURS_AVANT_RAPPEL}...`);
+    logger.info(`[ReservationRappels] Envoi des rappels J-${JOURS_AVANT_RAPPEL}...`);
 
     const maintenant = new Date();
 
@@ -61,7 +62,7 @@ class ReservationRappelsJob {
         ]
       });
 
-      console.log(`[ReservationRappels] ${reservations.length} rappel(s) J-${JOURS_AVANT_RAPPEL} a envoyer`);
+      logger.info(`[ReservationRappels] ${reservations.length} rappel(s) J-${JOURS_AVANT_RAPPEL} a envoyer`);
 
       for (const reservation of reservations) {
         try {
@@ -69,7 +70,7 @@ class ReservationRappelsJob {
           const article = reservation.jeu || reservation.livre || reservation.film || reservation.disque;
 
           if (!article) {
-            console.warn(`[ReservationRappels] Article non trouve pour reservation ${reservation.id}`);
+            logger.warn(`[ReservationRappels] Article non trouve pour reservation ${reservation.id}`);
             skipCount++;
             continue;
           }
@@ -88,19 +89,19 @@ class ReservationRappelsJob {
           );
 
           successCount++;
-          console.log(`[ReservationRappels] Rappel envoye pour reservation ${reservation.id} (${article.titre})`);
+          logger.info(`[ReservationRappels] Rappel envoye pour reservation ${reservation.id} (${article.titre})`);
 
         } catch (error) {
-          console.error(`[ReservationRappels] Erreur envoi rappel pour reservation ${reservation.id}:`, error);
+          logger.error(`[ReservationRappels] Erreur envoi rappel pour reservation ${reservation.id}:`, error);
           errorCount++;
         }
       }
 
-      console.log(`[ReservationRappels] Rappels J-${JOURS_AVANT_RAPPEL}: ${successCount} envoyes, ${errorCount} erreurs, ${skipCount} ignores`);
+      logger.info(`[ReservationRappels] Rappels J-${JOURS_AVANT_RAPPEL}: ${successCount} envoyes, ${errorCount} erreurs, ${skipCount} ignores`);
       return { success: successCount, errors: errorCount, skipped: skipCount };
 
     } catch (error) {
-      console.error('[ReservationRappels] Erreur rappels avant expiration:', error);
+      logger.error('[ReservationRappels] Erreur rappels avant expiration:', error);
       throw error;
     }
   }
@@ -109,7 +110,7 @@ class ReservationRappelsJob {
    * Envoie les rappels a J-1 (dernier jour)
    */
   async sendRappelsDernierJour() {
-    console.log('[ReservationRappels] Envoi des rappels J-1 (dernier jour)...');
+    logger.info('[ReservationRappels] Envoi des rappels J-1 (dernier jour)...');
 
     // Date demain
     const demain = new Date();
@@ -143,7 +144,7 @@ class ReservationRappelsJob {
         ]
       });
 
-      console.log(`[ReservationRappels] ${reservations.length} rappel(s) J-1 a envoyer`);
+      logger.info(`[ReservationRappels] ${reservations.length} rappel(s) J-1 a envoyer`);
 
       for (const reservation of reservations) {
         try {
@@ -160,16 +161,16 @@ class ReservationRappelsJob {
 
           successCount++;
         } catch (error) {
-          console.error(`[ReservationRappels] Erreur envoi rappel J-1 pour reservation ${reservation.id}:`, error);
+          logger.error(`[ReservationRappels] Erreur envoi rappel J-1 pour reservation ${reservation.id}:`, error);
           errorCount++;
         }
       }
 
-      console.log(`[ReservationRappels] Rappels J-1: ${successCount} envoyes, ${errorCount} erreurs`);
+      logger.info(`[ReservationRappels] Rappels J-1: ${successCount} envoyes, ${errorCount} erreurs`);
       return { success: successCount, errors: errorCount };
 
     } catch (error) {
-      console.error('[ReservationRappels] Erreur rappels J-1:', error);
+      logger.error('[ReservationRappels] Erreur rappels J-1:', error);
       throw error;
     }
   }
@@ -179,7 +180,7 @@ class ReservationRappelsJob {
    * (plus de 30 jours en attente)
    */
   async reportLongWaitingReservations() {
-    console.log('[ReservationRappels] Rapport des reservations en attente longue...');
+    logger.info('[ReservationRappels] Rapport des reservations en attente longue...');
 
     const dateLimite = new Date();
     dateLimite.setDate(dateLimite.getDate() - 30);
@@ -202,17 +203,17 @@ class ReservationRappelsJob {
         order: [['date_creation', 'ASC']]
       });
 
-      console.log(`[ReservationRappels] ${reservations.length} reservation(s) en attente depuis plus de 30 jours:`);
+      logger.info(`[ReservationRappels] ${reservations.length} reservation(s) en attente depuis plus de 30 jours:`);
 
       for (const r of reservations) {
         const article = r.jeu || r.livre || r.film || r.disque;
         const joursAttente = Math.ceil((new Date() - new Date(r.date_creation)) / (1000 * 60 * 60 * 24));
-        console.log(`  - ID ${r.id}: "${article?.titre || '?'}" pour ${r.utilisateur?.prenom || '?'} ${r.utilisateur?.nom || '?'} (${joursAttente} jours)`);
+        logger.info(`  - ID ${r.id}: "${article?.titre || '?'}" pour ${r.utilisateur?.prenom || '?'} ${r.utilisateur?.nom || '?'} (${joursAttente} jours)`);
       }
 
       return { count: reservations.length };
     } catch (error) {
-      console.error('[ReservationRappels] Erreur rapport:', error);
+      logger.error('[ReservationRappels] Erreur rapport:', error);
       throw error;
     }
   }
@@ -221,10 +222,10 @@ class ReservationRappelsJob {
    * Execute toutes les taches du job
    */
   async runAll() {
-    console.log('='.repeat(60));
-    console.log('[ReservationRappels] Demarrage du job');
-    console.log('Date:', new Date().toLocaleString('fr-FR'));
-    console.log('='.repeat(60));
+    logger.info('='.repeat(60));
+    logger.info('[ReservationRappels] Demarrage du job');
+    logger.info('Date:', new Date().toLocaleString('fr-FR'));
+    logger.info('='.repeat(60));
 
     const results = {
       rappelsJ3: null,
@@ -237,13 +238,13 @@ class ReservationRappelsJob {
       results.rappelsJ1 = await this.sendRappelsDernierJour();
       results.report = await this.reportLongWaitingReservations();
 
-      console.log('='.repeat(60));
-      console.log('[ReservationRappels] Job termine avec succes');
-      console.log('='.repeat(60));
+      logger.info('='.repeat(60));
+      logger.info('[ReservationRappels] Job termine avec succes');
+      logger.info('='.repeat(60));
 
       return results;
     } catch (error) {
-      console.error('[ReservationRappels] Erreur lors de l\'execution du job:', error);
+      logger.error('[ReservationRappels] Erreur lors de l\'execution du job:', error);
       throw error;
     }
   }
@@ -255,14 +256,14 @@ if (require.main === module) {
 
   job.runAll()
     .then(results => {
-      console.log('\nResultats:', JSON.stringify(results, null, 2));
+      logger.info('\nResultats:', JSON.stringify(results, null, 2));
       return sequelize.close();
     })
     .then(() => {
       process.exit(0);
     })
     .catch(error => {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       sequelize.close().finally(() => process.exit(1));
     });
 }

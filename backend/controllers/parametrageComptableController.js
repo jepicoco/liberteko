@@ -11,6 +11,8 @@ const {
   sequelize
 } = require('../models');
 const ComptabiliteService = require('../services/comptabiliteService');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Controleur pour le parametrage comptable avance
@@ -30,8 +32,8 @@ exports.getJournaux = async (req, res) => {
     });
     res.json(journaux);
   } catch (error) {
-    console.error('Erreur getJournaux:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getJournaux:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -46,8 +48,8 @@ exports.getJournal = async (req, res) => {
     }
     res.json(journal);
   } catch (error) {
-    console.error('Erreur getJournal:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getJournal:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -79,8 +81,8 @@ exports.createJournal = async (req, res) => {
 
     res.status(201).json(journal);
   } catch (error) {
-    console.error('Erreur createJournal:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur createJournal:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -119,8 +121,8 @@ exports.updateJournal = async (req, res) => {
 
     res.json(journal);
   } catch (error) {
-    console.error('Erreur updateJournal:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur updateJournal:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -139,8 +141,8 @@ exports.deleteJournal = async (req, res) => {
 
     res.json({ message: 'Journal supprime' });
   } catch (error) {
-    console.error('Erreur deleteJournal:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur deleteJournal:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -166,8 +168,8 @@ exports.getComptes = async (req, res) => {
     });
     res.json(comptes);
   } catch (error) {
-    console.error('Erreur getComptes:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getComptes:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -179,8 +181,8 @@ exports.getComptesArbre = async (req, res) => {
     const arbre = await CompteComptable.getArbre();
     res.json(arbre);
   } catch (error) {
-    console.error('Erreur getComptesArbre:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getComptesArbre:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -200,8 +202,8 @@ exports.getCompte = async (req, res) => {
     }
     res.json(compte);
   } catch (error) {
-    console.error('Erreur getCompte:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getCompte:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -235,8 +237,8 @@ exports.createCompte = async (req, res) => {
 
     res.status(201).json(compte);
   } catch (error) {
-    console.error('Erreur createCompte:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur createCompte:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -277,8 +279,8 @@ exports.updateCompte = async (req, res) => {
 
     res.json(compte);
   } catch (error) {
-    console.error('Erreur updateCompte:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur updateCompte:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -303,8 +305,8 @@ exports.deleteCompte = async (req, res) => {
 
     res.json({ message: 'Compte supprime' });
   } catch (error) {
-    console.error('Erreur deleteCompte:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur deleteCompte:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -326,8 +328,8 @@ exports.getParametrages = async (req, res) => {
     });
     res.json(parametrages);
   } catch (error) {
-    console.error('Erreur getParametrages:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getParametrages:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -347,8 +349,8 @@ exports.getParametrage = async (req, res) => {
     }
     res.json(parametrage);
   } catch (error) {
-    console.error('Erreur getParametrage:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getParametrage:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -369,8 +371,8 @@ exports.getParametrageByType = async (req, res) => {
     }
     res.json(parametrage);
   } catch (error) {
-    console.error('Erreur getParametrageByType:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getParametrageByType:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -436,8 +438,8 @@ exports.updateParametrage = async (req, res) => {
 
     res.json(updated);
   } catch (error) {
-    console.error('Erreur updateParametrage:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur updateParametrage:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -459,8 +461,8 @@ exports.getComptesEncaissement = async (req, res) => {
     });
     res.json(comptes);
   } catch (error) {
-    console.error('Erreur getComptesEncaissement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getComptesEncaissement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -493,8 +495,8 @@ exports.updateCompteEncaissement = async (req, res) => {
 
     res.json(updated);
   } catch (error) {
-    console.error('Erreur updateCompteEncaissement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur updateCompteEncaissement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -537,8 +539,8 @@ exports.createCompteEncaissement = async (req, res) => {
 
     res.status(201).json(created);
   } catch (error) {
-    console.error('Erreur createCompteEncaissement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur createCompteEncaissement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -557,8 +559,8 @@ exports.getTauxTVA = async (req, res) => {
     });
     res.json(taux);
   } catch (error) {
-    console.error('Erreur getTauxTVA:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getTauxTVA:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -573,8 +575,8 @@ exports.getSectionsAnalytiques = async (req, res) => {
     });
     res.json(sections);
   } catch (error) {
-    console.error('Erreur getSectionsAnalytiques:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getSectionsAnalytiques:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -589,8 +591,8 @@ exports.getModesPaiement = async (req, res) => {
     });
     res.json(modes);
   } catch (error) {
-    console.error('Erreur getModesPaiement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getModesPaiement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -615,8 +617,8 @@ exports.getSections = async (req, res) => {
     });
     res.json(sections);
   } catch (error) {
-    console.error('Erreur getSections:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getSections:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -631,8 +633,8 @@ exports.getSection = async (req, res) => {
     }
     res.json(section);
   } catch (error) {
-    console.error('Erreur getSection:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getSection:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -663,8 +665,8 @@ exports.createSection = async (req, res) => {
 
     res.status(201).json(section);
   } catch (error) {
-    console.error('Erreur createSection:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur createSection:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -702,8 +704,8 @@ exports.updateSection = async (req, res) => {
 
     res.json(section);
   } catch (error) {
-    console.error('Erreur updateSection:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur updateSection:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -726,8 +728,8 @@ exports.deleteSection = async (req, res) => {
     await section.destroy();
     res.json({ message: 'Section supprimee' });
   } catch (error) {
-    console.error('Erreur deleteSection:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur deleteSection:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -760,8 +762,8 @@ exports.getRegroupements = async (req, res) => {
     });
     res.json(regroupements);
   } catch (error) {
-    console.error('Erreur getRegroupements:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getRegroupements:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -786,8 +788,8 @@ exports.getRegroupement = async (req, res) => {
     }
     res.json(regroupement);
   } catch (error) {
-    console.error('Erreur getRegroupement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur getRegroupement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -858,8 +860,8 @@ exports.createRegroupement = async (req, res) => {
     res.status(201).json(created);
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur createRegroupement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur createRegroupement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -947,8 +949,8 @@ exports.updateRegroupement = async (req, res) => {
     res.json(updated);
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur updateRegroupement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur updateRegroupement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };
 
@@ -990,7 +992,7 @@ exports.deleteRegroupement = async (req, res) => {
     res.json({ message: 'Regroupement supprime' });
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur deleteRegroupement:', error);
-    res.status(500).json({ message: 'Erreur serveur', error: error.message });
+    logger.error('Erreur deleteRegroupement:', error);
+    res.status(500).json({ message: 'Erreur serveur', error: safeErrorMessage(error) });
   }
 };

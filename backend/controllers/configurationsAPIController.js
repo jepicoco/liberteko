@@ -5,6 +5,8 @@
 
 const { ConfigurationAPI } = require('../models');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { safeErrorMessage } = require('../utils/httpError');
 
 /**
  * Liste toutes les configurations API
@@ -39,11 +41,11 @@ const getAllConfigurations = async (req, res) => {
       configurations: result
     });
   } catch (error) {
-    console.error('Get configurations API error:', error);
+    logger.error('Get configurations API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -89,11 +91,11 @@ const getProviders = async (req, res) => {
       providersByType // Garder aussi la structure par type si besoin
     });
   } catch (error) {
-    console.error('Get providers error:', error);
+    logger.error('Get providers error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -128,11 +130,11 @@ const getConfigurationById = async (req, res) => {
       configuration: data
     });
   } catch (error) {
-    console.error('Get configuration API error:', error);
+    logger.error('Get configuration API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -228,11 +230,11 @@ const createConfiguration = async (req, res) => {
       configuration: result
     });
   } catch (error) {
-    console.error('Create configuration API error:', error);
+    logger.error('Create configuration API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -332,11 +334,11 @@ const updateConfiguration = async (req, res) => {
       configuration: result
     });
   } catch (error) {
-    console.error('Update configuration API error:', error);
+    logger.error('Update configuration API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -392,11 +394,11 @@ const deleteConfiguration = async (req, res) => {
       message: 'Configuration supprimee'
     });
   } catch (error) {
-    console.error('Delete configuration API error:', error);
+    logger.error('Delete configuration API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -429,11 +431,11 @@ const reorderConfigurations = async (req, res) => {
       message: 'Ordre mis a jour'
     });
   } catch (error) {
-    console.error('Reorder configurations API error:', error);
+    logger.error('Reorder configurations API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -462,11 +464,11 @@ const toggleActif = async (req, res) => {
       actif: configuration.actif
     });
   } catch (error) {
-    console.error('Toggle configuration API error:', error);
+    logger.error('Toggle configuration API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -494,11 +496,11 @@ const setAsDefault = async (req, res) => {
       message: 'Configuration definie par defaut'
     });
   } catch (error) {
-    console.error('Set default configuration API error:', error);
+    logger.error('Set default configuration API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -563,11 +565,11 @@ const testConnection = async (req, res) => {
       details: testResult.details || null
     });
   } catch (error) {
-    console.error('Test connection API error:', error);
+    logger.error('Test connection API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
@@ -608,11 +610,11 @@ const getStats = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get stats API error:', error);
+    logger.error('Get stats API error:', error);
     res.status(500).json({
       success: false,
       error: 'Erreur serveur',
-      message: error.message
+      message: safeErrorMessage(error)
     });
   }
 };
