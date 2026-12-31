@@ -7,7 +7,9 @@
 
 const scannerValidationService = require('../services/scannerValidationService');
 const eventTriggerService = require('../services/eventTriggerService');
-const { Utilisateur, Reservation, Emprunt, Jeu, Livre, Film, Disque, Structure, ParametresFront } = require('../models');
+const exemplaireService = require('../services/exemplaireService');
+const { Utilisateur, Reservation, Emprunt, Jeu, Livre, Film, Disque, Structure, ParametresFront, sequelize } = require('../models');
+const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 
@@ -103,10 +105,12 @@ const getReturnInfo = async (req, res) => {
       return res.status(400).json({ error: 'Type d\'article invalide' });
     }
 
+    const exemplaireId = req.query.exemplaire_id ? parseInt(req.query.exemplaire_id) : null;
     const info = await scannerValidationService.getReturnInfo(
       articleType,
       parseInt(articleId),
-      parseInt(structureId)
+      parseInt(structureId),
+      exemplaireId
     );
 
     res.json(info);
@@ -249,6 +253,7 @@ const createEmpruntWithValidation = async (req, res) => {
       utilisateur_id,
       article_id,
       article_type,
+      exemplaire_id,
       structure_id,
       date_retour_prevue,
       override_warnings,
@@ -263,7 +268,8 @@ const createEmpruntWithValidation = async (req, res) => {
       utilisateurId: utilisateur_id,
       articleId: article_id,
       articleType: article_type,
-      structureId
+      structureId,
+      exemplaireId: exemplaire_id || null
     });
 
     // 2. Verifier si on peut continuer
@@ -313,18 +319,40 @@ const createEmpruntWithValidation = async (req, res) => {
       }
     }
 
-    // 4. Creer l'emprunt
+    // 4. Creer l'emprunt sur un exemplaire physique verrouille
+    //    (exemplaire scanne, sinon premier disponible ; exemplaire reserve accepte si reserve pour cet usager)
     const foreignKey = `${article_type}_id`;
-    const empruntData = {
-      utilisateur_id,
-      [foreignKey]: article_id,
-      date_emprunt: new Date(),
-      date_retour_prevue: date_retour_prevue || calculateReturnDate(),
-      statut: 'en_cours',
-      structure_id: structureId
-    };
-
-    const emprunt = await Emprunt.create(empruntData);
+    const exemplaireFk = `exemplaire_${article_type}_id`;
+    const statutsAcceptes = validation.reservation?.isCurrentUser ? ['disponible', 'reserve'] : ['disponible'];
+    let emprunt;
+    try {
+      emprunt = await withTransaction(sequelize, async (transaction) => {
+        const exemplaire = await exemplaireService.verrouillerExemplairePourEmprunt(article_type, article_id, {
+          exemplaireId: exemplaire_id || null,
+          statutsAcceptes,
+          transaction
+        });
+        const cree = await Emprunt.create({
+          utilisateur_id,
+          [foreignKey]: article_id,
+          [exemplaireFk]: exemplaire.id,
+          date_emprunt: new Date(),
+          date_retour_prevue: date_retour_prevue || calculateReturnDate(),
+          statut: 'en_cours',
+          structure_id: structureId
+        }, { transaction });
+        await exemplaireService.changerStatutExemplaire(exemplaire, 'emprunte', { transaction });
+        return cree;
+      });
+    } catch (dispoError) {
+      if (!dispoError.status || dispoError.status >= 500) throw dispoError;
+      return res.status(dispoError.status).json({
+        success: false,
+        validation,
+        message: dispoError.message,
+        details: dispoError.details || null
+      });
+    }
 
     // 5. Si l'article etait reserve par cet usager, convertir la reservation
     if (validation.reservation?.isCurrentUser && validation.reservation?.reservationId) {
@@ -337,22 +365,14 @@ const createEmpruntWithValidation = async (req, res) => {
       }
     }
 
-    // 6. Mettre a jour le statut de l'article
-    const config = scannerValidationService.MODULE_CONFIG[
-      scannerValidationService.TYPE_TO_MODULE[article_type]
-    ];
-    if (config) {
-      await config.model.update(
-        { statut: 'emprunte' },
-        { where: { id: article_id } }
-      );
-    }
+    // 6. Le statut de la notice est derive des exemplaires (hooks) : rien a faire ici
 
     res.json({
       success: true,
       emprunt: {
         id: emprunt.id,
-        date_retour_prevue: emprunt.date_retour_prevue
+        date_retour_prevue: emprunt.date_retour_prevue,
+        exemplaire_id: emprunt[exemplaireFk] || null
       },
       validation,
       overridden: !validation.canProceed && override_warnings
@@ -372,35 +392,49 @@ const getArticlesEnControle = async (req, res) => {
     const structureId = req.query.structure_id || req.structureId || 1;
     const articleType = req.query.type; // Optionnel: filtrer par type
 
-    const models = { jeu: Jeu, livre: Livre, film: Film, disque: Disque };
     const typesToCheck = articleType ? [articleType] : ['jeu', 'livre', 'film', 'disque'];
 
     const articles = [];
 
+    // Les articles en controle sont des exemplaires physiques (statut 'en_controle')
     for (const type of typesToCheck) {
-      const model = models[type];
-      if (!model) continue;
+      let modelsDuType;
+      try {
+        modelsDuType = exemplaireService.getModels(type);
+      } catch (e) {
+        continue;
+      }
+      const { def, Article, Exemplaire } = modelsDuType;
 
-      const where = { statut: 'en_controle' };
+      const articleWhere = {};
       if (structureId && structureId !== 'all') {
-        where.structure_id = structureId;
+        articleWhere.structure_id = structureId;
       }
 
-      const items = await model.findAll({
-        where,
-        attributes: ['id', 'titre', 'code_barre', 'statut', 'etat', 'image_url'],
+      const exemplaires = await Exemplaire.findAll({
+        where: { statut: 'en_controle' },
+        include: [{
+          model: Article,
+          as: def.type,
+          attributes: ['id', 'titre', 'code_barre', 'statut', 'image_url', 'structure_id'],
+          where: articleWhere,
+          required: true
+        }],
         order: [['updated_at', 'DESC']],
         limit: 50
       });
 
-      items.forEach(item => {
+      exemplaires.forEach(ex => {
+        const article = ex[def.type];
         articles.push({
-          id: item.id,
+          id: article.id,
           type,
-          titre: item.titre,
-          code_barre: item.code_barre,
-          etat: item.etat,
-          image_url: item.image_url
+          titre: article.titre,
+          code_barre: ex.code_barre || article.code_barre,
+          etat: ex.etat,
+          image_url: article.image_url,
+          exemplaire_id: ex.id,
+          numero_exemplaire: ex.numero_exemplaire
         });
       });
     }
@@ -420,6 +454,7 @@ const miseEnRayon = async (req, res) => {
     const {
       article_type,
       article_id,
+      exemplaire_id,
       nouvel_etat,
       notes,
       envoyer_en_reparation,
@@ -444,53 +479,65 @@ const miseEnRayon = async (req, res) => {
       return res.status(404).json({ error: 'Article introuvable' });
     }
 
-    // Verifier que l'article est bien en controle
-    if (article.statut !== 'en_controle') {
+    // Exemplaire physique en controle (precis si fourni, sinon premier en controle de la notice)
+    let exemplaire = null;
+    if (exemplaire_id) {
+      exemplaire = await exemplaireService.getExemplaire(article_type, exemplaire_id, { articleId: article_id });
+      if (!exemplaire) {
+        return res.status(404).json({ error: 'Exemplaire introuvable pour cet article' });
+      }
+      if (exemplaire.statut !== 'en_controle') {
+        return res.status(400).json({
+          error: `L'exemplaire n°${exemplaire.numero_exemplaire} n'est pas en attente de controle (statut actuel: ${exemplaire.statut})`
+        });
+      }
+    } else {
+      exemplaire = await exemplaireService.trouverExemplaireParStatut(article_type, article_id, ['en_controle']);
+    }
+
+    // Notice historique sans exemplaire : on travaille sur la notice elle-meme
+    const cible = exemplaire || article;
+    if (!exemplaire && article.statut !== 'en_controle') {
       return res.status(400).json({
         error: `L'article n'est pas en attente de controle (statut actuel: ${article.statut})`
       });
     }
 
+    const horodatage = new Date().toISOString();
+    const repondre = (message, statut) => res.json({
+      success: true,
+      message,
+      articleStatut: statut,
+      article: {
+        id: article.id,
+        titre: article.titre,
+        statut,
+        etat: cible.etat
+      },
+      exemplaire: exemplaireService.serialiserExemplaire(exemplaire)
+    });
+
     // Si envoi en reparation demande
     if (envoyer_en_reparation) {
-      article.statut = 'maintenance';
-      if (notes) {
-        article.notes = (article.notes || '') + `\n[${new Date().toISOString()}] Controle: ${notes}`;
-      }
-      if (nouvel_etat) {
-        article.etat = nouvel_etat;
-      }
-      await article.save();
+      const changements = { statut: 'maintenance' };
+      if (notes) changements.notes = (cible.notes || '') + `\n[${horodatage}] Controle: ${notes}`;
+      if (nouvel_etat) changements.etat = nouvel_etat;
+      await cible.update(changements);
+      if (exemplaire) await exemplaireService.syncStatutNotice(article_type, article.id);
 
-      return res.json({
-        success: true,
-        message: 'Article envoye en reparation',
-        articleStatut: 'maintenance',
-        article: {
-          id: article.id,
-          titre: article.titre,
-          statut: article.statut,
-          etat: article.etat
-        }
-      });
+      return repondre('Article envoye en reparation', 'maintenance');
     }
 
     // Verifier s'il y a une reservation en attente
     const nextReservation = await Reservation.getNextInQueue(article_type, article_id);
 
-    // Mettre a jour l'etat si specifie
-    if (nouvel_etat) {
-      article.etat = nouvel_etat;
-    }
-
-    // Ajouter les notes si specifiees
-    if (notes) {
-      article.notes = (article.notes || '') + `\n[${new Date().toISOString()}] Controle: ${notes}`;
-    }
+    const changements = {};
+    if (nouvel_etat) changements.etat = nouvel_etat;
+    if (notes) changements.notes = (cible.notes || '') + `\n[${horodatage}] Controle: ${notes}`;
 
     // Determiner le nouveau statut
     if (nextReservation) {
-      article.statut = 'reserve';
+      changements.statut = 'reserve';
 
       // Mettre a jour la reservation
       const structId = structure_id || req.structureId || 1;
@@ -516,23 +563,25 @@ const miseEnRayon = async (req, res) => {
         logger.error('[Scanner] Erreur notification reservation prete:', notifyError);
       }
     } else {
-      article.statut = 'disponible';
+      changements.statut = 'disponible';
     }
 
-    await article.save();
+    await cible.update(changements);
+    if (exemplaire) await exemplaireService.syncStatutNotice(article_type, article.id);
 
     res.json({
       success: true,
       message: nextReservation
         ? 'Article mis de cote pour reservation'
         : 'Article remis en rayon',
-      articleStatut: article.statut,
+      articleStatut: changements.statut,
       article: {
         id: article.id,
         titre: article.titre,
-        statut: article.statut,
-        etat: article.etat
+        statut: changements.statut,
+        etat: cible.etat
       },
+      exemplaire: exemplaireService.serialiserExemplaire(exemplaire),
       reservation: nextReservation ? {
         id: nextReservation.id,
         utilisateur_id: nextReservation.utilisateur_id,
@@ -567,17 +616,25 @@ const getArticleInfo = async (req, res) => {
     // Verifier s'il y a une reservation
     const nextReservation = await Reservation.getNextInQueue(articleType, articleId);
 
+    // Disponibilite par exemplaires + exemplaire precis si demande
+    const disponibilite = await exemplaireService.resumeDisponibilite(articleType, articleId);
+    const exemplaire = req.query.exemplaire_id
+      ? await exemplaireService.getExemplaire(articleType, parseInt(req.query.exemplaire_id), { articleId })
+      : null;
+
     res.json({
       article: {
         id: article.id,
         type: articleType,
         titre: article.titre,
-        code_barre: article.code_barre,
-        statut: article.statut,
-        etat: article.etat,
+        code_barre: exemplaire?.code_barre || article.code_barre,
+        statut: exemplaire ? exemplaire.statut : article.statut,
+        etat: exemplaire ? exemplaire.etat : article.etat,
         image_url: article.image_url,
-        notes: article.notes
+        notes: exemplaire?.notes || article.notes,
+        ...disponibilite
       },
+      exemplaire: exemplaireService.serialiserExemplaire(exemplaire),
       hasReservation: !!nextReservation,
       reservation: nextReservation ? {
         id: nextReservation.id,
@@ -588,7 +645,7 @@ const getArticleInfo = async (req, res) => {
           prenom: nextReservation.utilisateur.prenom
         } : null
       } : null,
-      enControle: article.statut === 'en_controle'
+      enControle: exemplaire ? exemplaire.statut === 'en_controle' : (article.statut === 'en_controle' || disponibilite.nb_en_controle > 0)
     });
   } catch (error) {
     logger.error('[Scanner] Erreur article-info:', error);

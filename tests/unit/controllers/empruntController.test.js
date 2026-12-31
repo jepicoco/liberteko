@@ -5,6 +5,30 @@
 
 const empruntController = require('../../../backend/controllers/empruntController');
 
+// Mock du service exemplaires (circulation sur l'exemplaire physique)
+jest.mock('../../../backend/services/exemplaireService', () => ({
+  verrouillerExemplairePourEmprunt: jest.fn(),
+  changerStatutExemplaire: jest.fn(),
+  syncStatutNotice: jest.fn(),
+  resoudreExemplaireEmprunt: jest.fn(),
+  trouverExemplaireParStatut: jest.fn(),
+  serialiserExemplaire: jest.fn()
+}));
+const exemplaireService = require('../../../backend/services/exemplaireService');
+
+// resetMocks: true -> les implementations par defaut sont (re)posees avant chaque test
+beforeEach(() => {
+  exemplaireService.verrouillerExemplairePourEmprunt.mockImplementation(async () => ({ id: 101, statut: 'disponible', numero_exemplaire: 1 }));
+  exemplaireService.changerStatutExemplaire.mockImplementation(async (exemplaire, statut) => {
+    if (exemplaire) exemplaire.statut = statut;
+    return exemplaire;
+  });
+  exemplaireService.syncStatutNotice.mockImplementation(async () => 'emprunte');
+  exemplaireService.resoudreExemplaireEmprunt.mockResolvedValue(null);
+  exemplaireService.trouverExemplaireParStatut.mockResolvedValue(null);
+  exemplaireService.serialiserExemplaire.mockImplementation(ex => (ex ? { id: ex.id, statut: ex.statut } : null));
+});
+
 // Helper pour creer des mocks req/res/next
 const createMocks = (body = {}, params = {}, query = {}, user = null) => {
   const req = {
@@ -492,8 +516,23 @@ describe('empruntController - createEmprunt', () => {
       { transaction: mockTransaction }
     );
 
+    // L'emprunt porte l'exemplaire physique verrouille ; le statut de la notice est derive
+    expect(exemplaireService.verrouillerExemplairePourEmprunt).toHaveBeenCalledWith(
+      'jeu',
+      mockJeu,
+      expect.objectContaining({ transaction: mockTransaction })
+    );
+    expect(Emprunt.create).toHaveBeenCalledWith(
+      expect.objectContaining({ exemplaire_jeu_id: 101 }),
+      { transaction: mockTransaction }
+    );
+    expect(exemplaireService.changerStatutExemplaire).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 101 }),
+      'emprunte',
+      { transaction: mockTransaction }
+    );
+    expect(exemplaireService.syncStatutNotice).toHaveBeenCalledWith('jeu', 1, { transaction: mockTransaction });
     expect(mockJeu.statut).toBe('emprunte');
-    expect(mockJeu.save).toHaveBeenCalledWith({ transaction: mockTransaction });
     expect(mockTransaction.commit).toHaveBeenCalled();
     expect(eventTriggerService.triggerEmpruntCreated).toHaveBeenCalledWith(
       mockEmprunt,
@@ -727,6 +766,9 @@ describe('empruntController - createEmprunt', () => {
 
     Utilisateur.findByPk.mockResolvedValue(mockUtilisateur);
     Jeu.findByPk.mockResolvedValue(mockJeu);
+    const indisponible = new Error('L\'article est actuellement emprunte');
+    indisponible.status = 400;
+    exemplaireService.verrouillerExemplairePourEmprunt.mockRejectedValue(indisponible);
 
     await empruntController.createEmprunt(req, res);
 
@@ -734,7 +776,8 @@ describe('empruntController - createEmprunt', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       error: 'Article non disponible',
-      message: 'L\'article est actuellement emprunte'
+      message: 'L\'article est actuellement emprunte',
+      details: null
     });
   });
 
@@ -1284,7 +1327,12 @@ describe('empruntController - deleteEmprunt', () => {
     await empruntController.deleteEmprunt(req, res);
 
     expect(Emprunt.findByPk).toHaveBeenCalledWith('1', {
-      include: [{ model: Jeu, as: 'jeu' }],
+      include: [
+        { model: Jeu, as: 'jeu' },
+        { model: Livre, as: 'livre' },
+        { model: Film, as: 'film' },
+        { model: Disque, as: 'disque' }
+      ],
       transaction: mockTransaction,
       lock: Transaction.LOCK.UPDATE
     });

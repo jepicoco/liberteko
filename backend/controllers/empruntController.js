@@ -4,15 +4,16 @@ const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
 const limiteEmpruntService = require('../services/limiteEmpruntService');
 const charteValidationService = require('../services/charteValidationService');
+const exemplaireService = require('../services/exemplaireService');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 
 // Configuration des modules pour l'emprunt multi-collection
 const EMPRUNT_MODULES = {
-  jeu: { model: Jeu, foreignKey: 'jeu_id', module: 'ludotheque' },
-  livre: { model: Livre, foreignKey: 'livre_id', module: 'bibliotheque' },
-  film: { model: Film, foreignKey: 'film_id', module: 'filmotheque' },
-  disque: { model: Disque, foreignKey: 'disque_id', module: 'discotheque' }
+  jeu: { model: Jeu, foreignKey: 'jeu_id', exemplaireFk: 'exemplaire_jeu_id', module: 'ludotheque' },
+  livre: { model: Livre, foreignKey: 'livre_id', exemplaireFk: 'exemplaire_livre_id', module: 'bibliotheque' },
+  film: { model: Film, foreignKey: 'film_id', exemplaireFk: 'exemplaire_film_id', module: 'filmotheque' },
+  disque: { model: Disque, foreignKey: 'disque_id', exemplaireFk: 'exemplaire_disque_id', module: 'discotheque' }
 };
 
 /**
@@ -136,6 +137,8 @@ const getEmpruntById = async (req, res) => {
  * Body params:
  * - utilisateur_id (ou adherent_id pour rétrocompat)
  * - jeu_id | livre_id | film_id | disque_id
+ * - exemplaire_id (optionnel) : exemplaire physique precis ; sinon premier exemplaire disponible
+ * - code_barre_exemplaire (optionnel) : alternative a exemplaire_id
  * - date_retour_prevue (optionnel)
  * - commentaire (optionnel)
  * - force_override (optionnel) - pour outrepasser les limites non-bloquantes
@@ -151,6 +154,7 @@ const createEmprunt = async (req, res) => {
     const {
       adherent_id, utilisateur_id,
       jeu_id, livre_id, film_id, disque_id,
+      exemplaire_id, code_barre_exemplaire,
       date_retour_prevue, commentaire,
       force_override
     } = req.body;
@@ -251,16 +255,23 @@ const createEmprunt = async (req, res) => {
       });
     }
 
-    if (!item.estDisponible || (typeof item.estDisponible === 'function' && !item.estDisponible())) {
-      // Fallback si pas de méthode estDisponible
-      const isAvailable = item.statut === 'disponible';
-      if (!isAvailable) {
-        await transaction.rollback();
-        return res.status(400).json({
-          error: 'Article non disponible',
-          message: `L'article est actuellement ${item.statut}`
-        });
-      }
+    // Resoudre et verrouiller l'exemplaire physique emprunte
+    // (exemplaire precis si fourni, sinon premier exemplaire disponible de la notice)
+    let exemplaire;
+    try {
+      exemplaire = await exemplaireService.verrouillerExemplairePourEmprunt(itemType, item, {
+        exemplaireId: exemplaire_id,
+        codeBarre: code_barre_exemplaire,
+        transaction
+      });
+    } catch (dispoError) {
+      if (!dispoError.status || dispoError.status >= 500) throw dispoError;
+      await transaction.rollback();
+      return res.status(dispoError.status).json({
+        error: 'Article non disponible',
+        message: dispoError.message,
+        details: dispoError.details || null
+      });
     }
 
     // Calculate default return date if not provided (14 days from now)
@@ -272,6 +283,7 @@ const createEmprunt = async (req, res) => {
     const empruntData = {
       utilisateur_id: userId,
       [moduleConfig.foreignKey]: itemId,
+      [moduleConfig.exemplaireFk]: exemplaire.id,
       date_emprunt: new Date(),
       date_retour_prevue: dateRetourPrevue,
       statut: 'en_cours',
@@ -280,9 +292,9 @@ const createEmprunt = async (req, res) => {
 
     const emprunt = await Emprunt.create(empruntData, { transaction });
 
-    // Update item status within transaction
-    item.statut = 'emprunte';
-    await item.save({ transaction });
+    // L'exemplaire passe en 'emprunte' ; le statut de la notice est derive (hook)
+    await exemplaireService.changerStatutExemplaire(exemplaire, 'emprunte', { transaction });
+    item.statut = await exemplaireService.syncStatutNotice(itemType, item.id, { transaction });
 
     // Commit la transaction - libere le verrou
     await transaction.commit();
@@ -416,6 +428,11 @@ const retourEmprunt = async (req, res) => {
     emprunt.statut = 'retourne';
     await emprunt.save({ transaction });
 
+    // Exemplaire physique retourne (emprunts historiques : premier exemplaire emprunte de la notice)
+    const exemplaire = itemType
+      ? await exemplaireService.resoudreExemplaireEmprunt(itemType, emprunt, { transaction, lock: true })
+      : null;
+
     // Verifier s'il y a une reservation en attente pour cet article
     let nextReservation = null;
     if (itemType && item) {
@@ -433,12 +450,13 @@ const retourEmprunt = async (req, res) => {
     // Mettre a jour le statut de l'article si present
     // Si controle obligatoire: mettre en 'en_controle' pour verification avant mise en rayon
     // Sinon: comportement normal (reserve ou disponible)
-    if (item) {
-      if (controleObligatoire) {
-        item.statut = 'en_controle';
-      } else {
-        item.statut = nextReservation ? 'reserve' : 'disponible';
-      }
+    const statutRetour = controleObligatoire ? 'en_controle' : (nextReservation ? 'reserve' : 'disponible');
+    if (exemplaire) {
+      await exemplaireService.changerStatutExemplaire(exemplaire, statutRetour, { transaction });
+      if (item) item.statut = await exemplaireService.syncStatutNotice(itemType, item.id, { transaction });
+    } else if (item) {
+      // Notice sans exemplaire (donnees anterieures a la migration) : comportement d'origine
+      item.statut = statutRetour;
       await item.save({ transaction });
     }
 
@@ -472,7 +490,8 @@ const retourEmprunt = async (req, res) => {
         ? 'Article retourne - En attente de controle'
         : 'Article retourne avec succes',
       emprunt: data,
-      articleStatut: item ? item.statut : null,
+      articleStatut: exemplaire ? exemplaire.statut : (item ? item.statut : null),
+      exemplaire: exemplaireService.serialiserExemplaire(exemplaire),
       enControle: controleObligatoire,
       controleObligatoire
     };
@@ -606,15 +625,25 @@ const traiterRetourAvecReservation = async (req, res) => {
       lock: Transaction.LOCK.UPDATE
     });
 
-    if (action === 'rayon') {
-      // Remettre l'article en rayon - il reste disponible
-      // Le verrou sur l'article
-      const lockedItem = await ItemModel.findByPk(item.id, {
-        transaction,
-        lock: Transaction.LOCK.UPDATE
-      });
-      lockedItem.statut = 'disponible';
+    // Exemplaire concerne (emprunts historiques : premier exemplaire en controle / reserve de la notice)
+    const exemplaireRetour = await exemplaireService.resoudreExemplaireEmprunt(itemType, emprunt, { transaction, lock: true })
+      || await exemplaireService.trouverExemplaireParStatut(itemType, item.id, ['en_controle', 'reserve'], { transaction, lock: true });
+
+    // Applique un statut a l'exemplaire (ou, a defaut, a la notice historique)
+    const appliquerStatut = async (statut) => {
+      if (exemplaireRetour) {
+        await exemplaireService.changerStatutExemplaire(exemplaireRetour, statut, { transaction });
+        return exemplaireService.syncStatutNotice(itemType, item.id, { transaction });
+      }
+      const lockedItem = await ItemModel.findByPk(item.id, { transaction, lock: Transaction.LOCK.UPDATE });
+      lockedItem.statut = statut;
       await lockedItem.save({ transaction });
+      return statut;
+    };
+
+    if (action === 'rayon') {
+      // Remettre l'exemplaire en rayon - il redevient disponible
+      await appliquerStatut('disponible');
 
       await transaction.commit();
 
@@ -626,12 +655,7 @@ const traiterRetourAvecReservation = async (req, res) => {
     } else if (action === 'cote') {
       if (!nextReservation) {
         // Pas de reservation en attente, remettre en rayon
-        const lockedItem = await ItemModel.findByPk(item.id, {
-          transaction,
-          lock: Transaction.LOCK.UPDATE
-        });
-        lockedItem.statut = 'disponible';
-        await lockedItem.save({ transaction });
+        await appliquerStatut('disponible');
 
         await transaction.commit();
 
@@ -642,13 +666,9 @@ const traiterRetourAvecReservation = async (req, res) => {
         });
       }
 
-      // Mettre l'article de cote (statut reserve)
-      const lockedItem = await ItemModel.findByPk(item.id, {
-        transaction,
-        lock: Transaction.LOCK.UPDATE
-      });
-      lockedItem.statut = 'reserve';
-      await lockedItem.save({ transaction });
+      // Mettre l'exemplaire de cote (statut reserve)
+      await appliquerStatut('reserve');
+      const lockedItem = await ItemModel.findByPk(item.id, { transaction });
 
       // Marquer la reservation comme prete
       const { ParametresFront } = require('../models');
@@ -777,7 +797,12 @@ const deleteEmprunt = async (req, res) => {
     const { id } = req.params;
 
     const emprunt = await Emprunt.findByPk(id, {
-      include: [{ model: Jeu, as: 'jeu' }],
+      include: [
+        { model: Jeu, as: 'jeu' },
+        { model: Livre, as: 'livre' },
+        { model: Film, as: 'film' },
+        { model: Disque, as: 'disque' }
+      ],
       transaction,
       lock: Transaction.LOCK.UPDATE
     });
@@ -790,10 +815,18 @@ const deleteEmprunt = async (req, res) => {
       });
     }
 
-    // If emprunt is still active, return the game first
-    if (emprunt.statut !== 'retourne' && emprunt.jeu) {
-      emprunt.jeu.statut = 'disponible';
-      await emprunt.jeu.save({ transaction });
+    // Emprunt encore actif : liberer l'exemplaire (ou la notice historique) avant suppression
+    if (emprunt.statut !== 'retourne') {
+      const typeActif = ['jeu', 'livre', 'film', 'disque'].find(t => emprunt[t]);
+      const exemplaireActif = typeActif
+        ? await exemplaireService.resoudreExemplaireEmprunt(typeActif, emprunt, { transaction, lock: true })
+        : null;
+      if (exemplaireActif) {
+        await exemplaireService.changerStatutExemplaire(exemplaireActif, 'disponible', { transaction });
+      } else if (typeActif && emprunt[typeActif]) {
+        emprunt[typeActif].statut = 'disponible';
+        await emprunt[typeActif].save({ transaction });
+      }
     }
 
     await emprunt.destroy({ transaction });

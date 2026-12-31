@@ -23,6 +23,7 @@ const { Op } = require('sequelize');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 const stockService = require('../services/stockService');
+const exemplaireService = require('../services/exemplaireService');
 
 // Mapping module -> model
 const EXEMPLAIRE_MODELS = {
@@ -476,62 +477,31 @@ exports.searchByEAN = async (req, res) => {
   try {
     const { ean } = req.params;
 
-    // Chercher dans tous les types d'articles
-    for (const [module, ArticleModel] of Object.entries(ARTICLE_MODELS)) {
-      let article = await ArticleModel.findOne({
-        where: { ean },
-        include: [
-          {
-            model: EXEMPLAIRE_MODELS[module],
-            as: 'exemplaires',
-            where: { code_barre: { [Op.is]: null } },
-            required: false,
-            include: [
-              { model: EMPLACEMENT_MODELS[module], as: 'emplacement' }
-            ]
-          }
-        ]
+    // Code-barres de notice, EAN (jeux, films, disques, EAN alternatifs) ou ISBN (livres)
+    const hit = await exemplaireService.trouverNoticeParCode(ean);
+    if (!hit) {
+      return res.json({
+        found: false,
+        message: 'Aucun article trouve avec cet EAN'
       });
-
-      // Pour les jeux, chercher aussi dans jeu_eans (EAN alternatifs)
-      if (!article && module === 'jeu') {
-        const jeuEan = await JeuEan.findOne({
-          where: { ean },
-          include: [{
-            model: Jeu,
-            as: 'jeu',
-            include: [
-              {
-                model: ExemplaireJeu,
-                as: 'exemplaires',
-                where: { code_barre: { [Op.is]: null } },
-                required: false,
-                include: [
-                  { model: EmplacementJeu, as: 'emplacement' }
-                ]
-              }
-            ]
-          }]
-        });
-
-        if (jeuEan && jeuEan.jeu) {
-          article = jeuEan.jeu;
-        }
-      }
-
-      if (article) {
-        return res.json({
-          found: true,
-          module,
-          article,
-          exemplaires_sans_code_barre: article.exemplaires || []
-        });
-      }
     }
 
+    const { def, article } = hit;
+    const exemplaires = await EXEMPLAIRE_MODELS[def.type].findAll({
+      where: { [def.fk]: article.id },
+      include: [{ model: EMPLACEMENT_MODELS[def.type], as: 'emplacement' }],
+      order: [['numero_exemplaire', 'ASC']]
+    });
+
+    const articleData = typeof article.get === 'function' ? article.get({ plain: true }) : article;
+    Object.assign(articleData, await exemplaireService.resumeDisponibilite(def.type, article.id));
+
     res.json({
-      found: false,
-      message: 'Aucun article trouve avec cet EAN'
+      found: true,
+      module: def.type,
+      article: articleData,
+      exemplaires,
+      exemplaires_sans_code_barre: exemplaires.filter(e => !e.code_barre)
     });
   } catch (error) {
     logger.error('Erreur searchByEAN:', error);

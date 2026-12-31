@@ -393,7 +393,7 @@ function renderLivres(list) {
                 ? `<img src="${livre.image_url}" class="card-img-top" alt="${escapeHtml(livre.titre)}" onerror="this.outerHTML='<div class=card-img-placeholder><i class=bi bi-book></i></div>'">`
                 : '<div class="card-img-placeholder"><i class="bi bi-book"></i></div>'
               }
-              <span class="status-badge bg-${getStatutColor(livre.statut)}">${getStatutLabel(livre.statut)}</span>
+              ${NoticeExemplaires.badgeDispo(livre, 'status-badge')}
             </div>
             <div class="card-body">
               <h6 class="card-title text-truncate" title="${escapeHtml(livre.titre)}">
@@ -463,7 +463,7 @@ function renderLivres(list) {
               <td>${formatAuteurs(livre)}</td>
               <td>${livre.annee_publication || '-'}</td>
               <td>${livre.formatRef?.nom || '-'}</td>
-              <td>${formatStatut(livre.statut)}</td>
+              <td>${NoticeExemplaires.badgeDispo(livre)}</td>
               ${actionsVisible ? `
               <td>
                 <div class="btn-group btn-group-sm">
@@ -533,6 +533,7 @@ function openCreateModal() {
   clearTomSelects();
   clearContributeurs();
   clearEnrichmentHighlights();
+  NoticeExemplaires.setMode(false);
 
   // Cacher la barre d'enrichissement en mode creation
   document.getElementById('enrichmentBar').classList.add('d-none');
@@ -565,10 +566,7 @@ async function editLivre(id) {
     document.getElementById('resume').value = livre.resume || '';
     document.getElementById('format_id').value = livre.format_id || '';
     document.getElementById('emplacement_id').value = livre.emplacement_id || '';
-    document.getElementById('statut').value = livre.statut || 'disponible';
-    document.getElementById('etat').value = livre.etat || 'bon';
-    document.getElementById('date_acquisition').value = livre.date_acquisition ? livre.date_acquisition.split('T')[0] : '';
-    document.getElementById('valeur_achat').value = livre.valeur_achat || livre.prix_achat || '';
+    NoticeExemplaires.setMode(true, livre);
     document.getElementById('notes').value = livre.notes || '';
     document.getElementById('image_url').value = livre.image_url || '';
 
@@ -824,10 +822,6 @@ document.getElementById('livreForm').addEventListener('submit', async (e) => {
       format_id: document.getElementById('format_id').value || null,
       collection_id: tsCollection.getValue() || null,
       emplacement_id: document.getElementById('emplacement_id').value || null,
-      statut: document.getElementById('statut').value,
-      etat: document.getElementById('etat').value,
-      date_acquisition: document.getElementById('date_acquisition').value || null,
-      valeur_achat: document.getElementById('valeur_achat').value || null,
       notes: document.getElementById('notes').value || null,
       genres: tsGenres.getValue().map(Number).filter(n => !isNaN(n)),
       themes: tsThemes.getValue().map(Number).filter(n => !isNaN(n)),
@@ -837,8 +831,10 @@ document.getElementById('livreForm').addEventListener('submit', async (e) => {
     };
 
     if (!id) {
-      await livresAPI.create(formData);
-      showToast('Livre cree avec succes', 'success');
+      Object.assign(formData, NoticeExemplaires.collectPayload());
+      const resultat = await NoticeExemplaires.creerAvecDoublon(() => livresAPI.create(formData), formData);
+      if (resultat === 'cancel') return;
+      showToast(resultat === 'added' ? 'Exemplaire(s) ajoute(s) a la notice existante' : 'Livre cree avec succes', 'success');
     } else {
       await livresAPI.update(id, formData);
       showToast('Livre modifie avec succes', 'success');
@@ -1120,6 +1116,16 @@ async function doLookup(inputValue) {
   }
 
   try {
+    // Notice deja au catalogue ? Proposer l'ajout d'un exemplaire plutot qu'une nouvelle notice
+    if (await NoticeExemplaires.checkLocal(input)) {
+      if (isScannerMode) {
+        document.getElementById('scannerLoading').classList.add('d-none');
+        document.getElementById('scannerReady').classList.remove('d-none');
+      } else {
+        document.getElementById('lookupLoading').classList.add('d-none');
+      }
+      return;
+    }
     const result = await lookupAPI.search(input, 'livre');
 
     if (isScannerMode) {
@@ -2329,4 +2335,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadReferentiels();
   initTomSelects();
   loadLivres();
+});
+
+
+// ========== Bloc notice / exemplaires (partage) ==========
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof NoticeExemplaires !== 'undefined') {
+    NoticeExemplaires.init('livre', {
+      onManage: (article) => openExemplairesModal(article.id, article.titre),
+      onOpen: (article) => editLivre(article.id),
+      onAdded: () => loadLivres()
+    });
+  }
 });

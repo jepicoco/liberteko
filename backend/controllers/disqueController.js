@@ -16,6 +16,7 @@ const {
   sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const exemplaireService = require('../services/exemplaireService');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 const { clampLimit } = require('../utils/pagination');
@@ -93,6 +94,8 @@ const getAllDisques = async (req, res) => {
       distinct: true
     });
 
+    await exemplaireService.attacherCompteurs('disque', rows);
+
     res.json({
       disques: rows,
       pagination: {
@@ -125,6 +128,7 @@ const getDisqueById = async (req, res) => {
       return res.status(404).json({ error: 'Disque not found' });
     }
 
+    await exemplaireService.attacherCompteurs('disque', [disque]);
     res.json(disque);
   } catch (error) {
     logger.error('Get disque by ID error:', error);
@@ -164,7 +168,21 @@ const createDisque = async (req, res) => {
       genres
     } = req.body;
 
-    // Création + artistes + genres dans une même transaction (tout ou rien)
+
+    // Doublon de notice : meme EAN / ISBN deja catalogue → 409 (l'interface propose d'ajouter un exemplaire)
+    const doublon = await exemplaireService.trouverNoticeParIdentifiant('disque', req.body, { structureId: req.structureId });
+    if (doublon && !req.body.forcer_doublon) {
+      return res.status(409).json({
+        error: 'Doublon',
+        code: 'NOTICE_EXISTANTE',
+        message: `Le disque « ${doublon.titre} » existe déjà avec cet identifiant (${doublon.nb_exemplaires} exemplaire(s))`,
+        type: 'disque',
+        article: doublon
+      });
+    }
+
+    // Création + artistes + genres + exemplaires dans une même transaction (tout ou rien)
+    let exemplairesCrees = [];
     const disque = await withTransaction(sequelize, async (transaction) => {
       const nouveauDisque = await Disque.create({
         titre,
@@ -179,7 +197,7 @@ const createDisque = async (req, res) => {
         format_id: format_id || null,
         label_id: label_id || null,
         emplacement_id: emplacement_id || null,
-        statut: statut || 'disponible',
+        statut: 'disponible', // derive des exemplaires des leur creation
         etat: etat || 'bon',
         date_acquisition,
         prix_indicatif,
@@ -205,6 +223,13 @@ const createDisque = async (req, res) => {
         await nouveauDisque.setGenresRef(genres, { transaction });
       }
 
+      // Exemplaires physiques (1 par defaut, 0 autorise, ou liste detaillee)
+      exemplairesCrees = await exemplaireService.creerExemplairesInitiaux('disque', nouveauDisque, req.body, {
+        userId: req.user?.id,
+        structureId: req.structureId || null,
+        transaction
+      });
+
       return nouveauDisque;
     });
 
@@ -212,6 +237,10 @@ const createDisque = async (req, res) => {
     const fullDisque = await Disque.findByPk(disque.id, {
       include: getDisqueIncludes()
     });
+    await exemplaireService.attacherCompteurs('disque', [fullDisque]);
+    if (fullDisque && typeof fullDisque.setDataValue === 'function') {
+      fullDisque.setDataValue('exemplaires', exemplairesCrees);
+    }
 
     res.status(201).json(fullDisque);
   } catch (error) {
@@ -274,7 +303,7 @@ const updateDisque = async (req, res) => {
         format_id: format_id || null,
         label_id: label_id || null,
         emplacement_id: emplacement_id || null,
-        statut,
+        // statut : derive des exemplaires, ignore
         etat,
         date_acquisition,
         prix_indicatif,

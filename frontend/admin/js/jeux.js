@@ -150,7 +150,7 @@ function renderJeux(list) {
                 ? `<img src="${jeu.image_url}" class="card-img-top" alt="${jeu.titre}" onerror="this.outerHTML='<div class=card-img-placeholder><i class=bi bi-dice-5></i></div>'">`
                 : '<div class="card-img-placeholder"><i class="bi bi-dice-5"></i></div>'
               }
-              <span class="status-badge bg-${getStatutColor(jeu.statut)}">${getStatutLabel(jeu.statut)}</span>
+              ${NoticeExemplaires.badgeDispo(jeu, 'status-badge')}
             </div>
             <div class="card-body">
               <h6 class="card-title text-truncate" title="${jeu.titre}">${jeu.titre}</h6>
@@ -216,7 +216,7 @@ function renderJeux(list) {
               <td>${jeu.nb_joueurs_min || '?'}-${jeu.nb_joueurs_max || '?'}</td>
               <td>${jeu.age_min || '?'}+</td>
               <td>${jeu.duree_partie || '?'} min</td>
-              <td>${formatStatut(jeu.statut)}</td>
+              <td>${NoticeExemplaires.badgeDispo(jeu)}</td>
               ${actionsVisible ? `
               <td>
                 <div class="btn-group btn-group-sm">
@@ -514,6 +514,7 @@ async function openCreateModal() {
 
   clearTomSelects();
   clearEanAlternatifs();
+  NoticeExemplaires.setMode(false);
 
   // Cacher la barre d'enrichissement pour les nouveaux jeux
   document.getElementById('enrichmentBar').classList.add('d-none');
@@ -548,10 +549,7 @@ async function editJeu(id) {
     document.getElementById('nb_joueurs_max').value = jeu.nb_joueurs_max || '';
     document.getElementById('duree_partie').value = jeu.duree_partie || '';
     document.getElementById('description').value = jeu.description || '';
-    document.getElementById('statut').value = jeu.statut || 'disponible';
-    document.getElementById('etat').value = jeu.etat || 'bon';
-    document.getElementById('date_acquisition').value = jeu.date_acquisition ? jeu.date_acquisition.split('T')[0] : '';
-    document.getElementById('prix_achat').value = jeu.prix_achat || '';
+    NoticeExemplaires.setMode(true, jeu);
     document.getElementById('notes').value = jeu.notes || '';
 
     // Remplir les Tom-Selects avec les referentiels
@@ -777,10 +775,6 @@ document.getElementById('jeuForm').addEventListener('submit', async (e) => {
       nb_joueurs_max: document.getElementById('nb_joueurs_max').value || null,
       duree_partie: document.getElementById('duree_partie').value || null,
       description: document.getElementById('description').value || null,
-      statut: document.getElementById('statut').value,
-      etat: document.getElementById('etat').value || 'bon',
-      date_acquisition: document.getElementById('date_acquisition').value || null,
-      prix_achat: document.getElementById('prix_achat').value || null,
       notes: document.getElementById('notes').value || null,
 
       // Nouveaux champs normalises
@@ -796,8 +790,10 @@ document.getElementById('jeuForm').addEventListener('submit', async (e) => {
     };
 
     if (!id) {
-      await jeuxAPI.create(formData);
-      showToast('Jeu cree avec succes !', 'success')
+      Object.assign(formData, NoticeExemplaires.collectPayload());
+      const resultat = await NoticeExemplaires.creerAvecDoublon(() => jeuxAPI.create(formData), formData);
+      if (resultat === 'cancel') return;
+      showToast(resultat === 'added' ? 'Exemplaire(s) ajoute(s) a la notice existante' : 'Jeu cree avec succes !', 'success');
     } else {
       await jeuxAPI.update(id, formData);
       showToast('Jeu modifie avec succes !', 'success')
@@ -1119,6 +1115,16 @@ async function doLookup(scannerInput = null) {
 
   try {
     if (isEAN) {
+      // Notice deja au catalogue ? Proposer l'ajout d'un exemplaire plutot qu'une nouvelle notice
+      if (await NoticeExemplaires.checkLocal(input)) {
+        if (isScannerMode) {
+          document.getElementById('scannerLoading').classList.add('d-none');
+          document.getElementById('scannerReady').classList.remove('d-none');
+        } else {
+          document.getElementById('lookupLoading').classList.add('d-none');
+        }
+        return;
+      }
       // Recherche par code EAN
       const result = await lookupAPI.search(input, 'jeu');
 
@@ -2275,3 +2281,15 @@ function scanExemplaireBarcode() {
   document.getElementById('exemplaire_code_barre').focus();
   showToast('Scannez le code-barre avec votre scanner', 'info');
 }
+
+
+// ========== Bloc notice / exemplaires (partage) ==========
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof NoticeExemplaires !== 'undefined') {
+    NoticeExemplaires.init('jeu', {
+      onManage: (article) => openExemplairesModal(article.id, article.titre),
+      onOpen: (article) => editJeu(article.id),
+      onAdded: () => loadJeux()
+    });
+  }
+});

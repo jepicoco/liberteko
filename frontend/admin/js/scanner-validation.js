@@ -25,7 +25,7 @@ async function fetchUserStatus(utilisateurId, structureId) {
 /**
  * Valide un emprunt avant creation
  */
-async function validateLoan(utilisateurId, articleId, articleType, structureId) {
+async function validateLoan(utilisateurId, articleId, articleType, structureId, exemplaireId = null) {
   try {
     const token = localStorage.getItem('token');
     const response = await fetch('/api/scanner/validate-loan', {
@@ -38,6 +38,7 @@ async function validateLoan(utilisateurId, articleId, articleType, structureId) 
         utilisateur_id: utilisateurId,
         article_id: articleId,
         article_type: articleType,
+        exemplaire_id: exemplaireId || undefined,
         structure_id: structureId
       })
     });
@@ -440,7 +441,7 @@ function showValidationModal(validation) {
  */
 async function createEmpruntWithValidation(article, articleType, currentAdherent, structureId) {
   // 1. Valider l'emprunt
-  const validation = await validateLoan(currentAdherent.id, article.id, articleType, structureId);
+  const validation = await validateLoan(currentAdherent.id, article.id, articleType, structureId, article.exemplaire_id);
 
   // 2. Si tout va bien, creer directement
   if (validation.canProceed && !validation.warnings?.length && !validation.info) {
@@ -480,10 +481,10 @@ let activeSessionUserId = null;
 /**
  * Recupere les infos de retour pour un article
  */
-async function fetchReturnInfo(articleType, articleId, structureId) {
+async function fetchReturnInfo(articleType, articleId, structureId, exemplaireId = null) {
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(`/api/scanner/return-info/${articleType}/${articleId}?structure_id=${structureId}`, {
+    const response = await fetch(`/api/scanner/return-info/${articleType}/${articleId}?structure_id=${structureId}${exemplaireId ? `&exemplaire_id=${exemplaireId}` : ''}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     if (!response.ok) throw new Error('Erreur API');
@@ -921,6 +922,7 @@ async function confirmMiseEnRayon() {
       body: JSON.stringify({
         article_type: articleType,
         article_id: article.id,
+        exemplaire_id: article.exemplaire_id || undefined,
         nouvel_etat: nouvelEtat,
         notes,
         structure_id: window.currentStructureId || 1
@@ -981,6 +983,7 @@ async function sendToRepair() {
       body: JSON.stringify({
         article_type: articleType,
         article_id: article.id,
+        exemplaire_id: article.exemplaire_id || undefined,
         nouvel_etat: nouvelEtat,
         notes,
         envoyer_en_reparation: true,

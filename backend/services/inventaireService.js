@@ -23,7 +23,7 @@ const logger = require('../utils/logger');
 const { sequelize, InventaireSession, InventaireScan } = models;
 
 /** Statuts d'exemplaires censés être en rayon lors d'un inventaire */
-const STATUTS_ATTENDUS = Object.freeze(['disponible', 'reserve']);
+const STATUTS_ATTENDUS = Object.freeze(['disponible', 'reserve', 'en_controle']);
 
 const ARTICLE_ATTRIBUTES = ['id', 'titre', 'image_url', 'structure_id'];
 

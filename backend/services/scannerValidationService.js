@@ -16,6 +16,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const limiteEmpruntService = require('./limiteEmpruntService');
+const exemplaireService = require('./exemplaireService');
 const logger = require('../utils/logger');
 
 // Mapping type article -> module
@@ -66,9 +67,10 @@ const MODULE_CONFIG = {
  * @param {number} params.articleId - ID de l'article
  * @param {string} params.articleType - Type d'article (jeu, livre, film, disque)
  * @param {number} params.structureId - ID de la structure
+ * @param {number} [params.exemplaireId] - exemplaire physique precis (scan d'un code exemplaire)
  * @returns {Promise<Object>} Resultat de validation
  */
-async function validateEmprunt({ utilisateurId, articleId, articleType, structureId }) {
+async function validateEmprunt({ utilisateurId, articleId, articleType, structureId, exemplaireId = null }) {
   const result = {
     canProceed: true,
     blocking: [],
@@ -83,6 +85,7 @@ async function validateEmprunt({ utilisateurId, articleId, articleType, structur
       genres: []
     },
     article: null,
+    exemplaire: null,
     utilisateur: null
   };
 
@@ -152,13 +155,37 @@ async function validateEmprunt({ utilisateurId, articleId, articleType, structur
       return result;
     }
 
+    const disponibilite = await exemplaireService.resumeDisponibilite(articleType, articleId);
     result.article = {
       id: article.id,
       titre: article.titre,
       type: articleType,
       statut: article.statut,
-      estNouveaute: limiteEmpruntService.isNouveaute(article, module, params)
+      estNouveaute: limiteEmpruntService.isNouveaute(article, module, params),
+      ...disponibilite
     };
+
+    // Exemplaire precis demande (scan d'un code-barres d'exemplaire)
+    if (exemplaireId) {
+      const exemplaire = await exemplaireService.getExemplaire(articleType, exemplaireId, { articleId });
+      if (!exemplaire) {
+        result.canProceed = false;
+        result.blocking.push({
+          type: 'exemplaire_introuvable',
+          message: 'Exemplaire introuvable pour cet article',
+          canOverride: false
+        });
+        return result;
+      }
+      result.exemplaire = exemplaireService.serialiserExemplaire(exemplaire);
+      if (!['disponible', 'reserve'].includes(exemplaire.statut)) {
+        result.blocking.push({
+          type: 'exemplaire_indisponible',
+          message: `L'exemplaire n°${exemplaire.numero_exemplaire} est ${exemplaireService.libelleStatut(exemplaire.statut)}`,
+          canOverride: false
+        });
+      }
+    }
 
     // ========== 1. Verifier adhesion organisation ==========
     if (structure.adhesion_organisation_obligatoire && structure.organisation_id) {
@@ -215,6 +242,21 @@ async function validateEmprunt({ utilisateurId, articleId, articleType, structur
           message: `Article reserv\u00e9 par ${reservationResult.reservedBy.prenom} ${reservationResult.reservedBy.nom}`,
           canOverride: true,
           cancelReservation: true
+        });
+      }
+    }
+
+    // ========== 3b. Verifier qu'un exemplaire physique est empruntable ==========
+    // (une notice sans aucun exemplaire = donnees historiques : l'exemplaire n°1 sera cree a l'emprunt)
+    if (!exemplaireId && disponibilite.nb_exemplaires > 0 && disponibilite.nb_disponibles === 0) {
+      const exemplaireReservePourLui = reservationResult.isCurrentUser && disponibilite.nb_reserves > 0;
+      if (!exemplaireReservePourLui) {
+        result.blocking.push({
+          type: 'aucun_exemplaire_disponible',
+          message: `Aucun exemplaire disponible (${disponibilite.nb_exemplaires} exemplaire(s) : ` +
+            `${disponibilite.nb_empruntes} emprunté(s), ${disponibilite.nb_reserves} réservé(s), ` +
+            `${disponibilite.nb_en_controle} en contrôle, ${disponibilite.nb_maintenance} en maintenance)`,
+          canOverride: false
         });
       }
     }
@@ -751,7 +793,7 @@ function daysBetween(date1, date2) {
  * Recupere les informations completes pour un retour
  * Utilise pour l'affichage fluide sans modal
  */
-async function getReturnInfo(articleType, articleId, structureId) {
+async function getReturnInfo(articleType, articleId, structureId, exemplaireId = null) {
   const result = {
     found: false,
     emprunt: null,
@@ -759,7 +801,8 @@ async function getReturnInfo(articleType, articleId, structureId) {
     empruntsEnCours: [],
     reservations: [],
     articleReservePar: null,
-    article: null
+    article: null,
+    exemplaire: null
   };
 
   try {
@@ -769,19 +812,28 @@ async function getReturnInfo(articleType, articleId, structureId) {
       return result;
     }
 
-    // Trouver l'emprunt en cours pour cet article
+    // Trouver l'emprunt en cours : pour l'exemplaire scanne si connu, sinon pour la notice
     const foreignKey = config.foreignKey;
-    const emprunt = await Emprunt.findOne({
-      where: {
-        [foreignKey]: articleId,
-        statut: 'en_cours'
-      },
-      include: [{
-        model: Utilisateur,
-        as: 'utilisateur',
-        attributes: ['id', 'nom', 'prenom', 'email', 'statut', 'code_barre']
-      }]
-    });
+    const exemplaireFk = `exemplaire_${articleType}_id`;
+    const includeUtilisateur = [{
+      model: Utilisateur,
+      as: 'utilisateur',
+      attributes: ['id', 'nom', 'prenom', 'email', 'statut', 'code_barre']
+    }];
+    let emprunt = null;
+    if (exemplaireId) {
+      emprunt = await Emprunt.findOne({
+        where: { [exemplaireFk]: exemplaireId, statut: 'en_cours' },
+        include: includeUtilisateur
+      });
+    }
+    if (!emprunt) {
+      emprunt = await Emprunt.findOne({
+        where: { [foreignKey]: articleId, statut: 'en_cours' },
+        order: [['date_emprunt', 'ASC']],
+        include: includeUtilisateur
+      });
+    }
 
     if (!emprunt || !emprunt.utilisateur) {
       return result;
@@ -790,7 +842,7 @@ async function getReturnInfo(articleType, articleId, structureId) {
     result.found = true;
     const utilisateur = emprunt.utilisateur;
 
-    // Charger l'article
+    // Charger l'article et l'exemplaire concerne
     const article = await config.model.findByPk(articleId);
     result.article = {
       id: article.id,
@@ -798,6 +850,9 @@ async function getReturnInfo(articleType, articleId, structureId) {
       type: articleType,
       codeBarre: article.code_barre
     };
+    const exemplaireEmprunte = await exemplaireService.resoudreExemplaireEmprunt(articleType, emprunt);
+    result.exemplaire = exemplaireService.serialiserExemplaire(exemplaireEmprunte);
+    if (result.exemplaire && result.exemplaire.code_barre) result.article.codeBarre = result.exemplaire.code_barre;
 
     // Calculer les infos de l'emprunt
     const today = new Date();

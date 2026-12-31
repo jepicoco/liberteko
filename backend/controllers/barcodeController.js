@@ -11,6 +11,44 @@ const {
 } = require('../utils/barcodeGenerator');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
+const exemplaireService = require('../services/exemplaireService');
+
+/**
+ * Construit la reponse de scan pour une notice, enrichie de l'exemplaire scanne
+ * (ou de l'unique exemplaire de la notice) et des compteurs de disponibilite.
+ * Quand un exemplaire est identifie, `statut`/`etat` renvoyes sont ceux de l'exemplaire.
+ */
+async function buildArticleScanResponse(type, article, exemplaire, code) {
+  const data = typeof article.get === 'function' ? article.get({ plain: true }) : { ...article };
+  const disponibilite = await exemplaireService.resumeDisponibilite(type, article.id);
+  Object.assign(data, disponibilite);
+
+  let exemplaireRetenu = exemplaire;
+  if (!exemplaireRetenu && disponibilite.nb_exemplaires === 1) {
+    exemplaireRetenu = await exemplaireService.trouverExemplaireParStatut(
+      type, article.id, ['disponible', 'emprunte', 'reserve', 'en_controle', 'maintenance', 'perdu', 'archive', 'sorti']
+    );
+  }
+  const exemplaireData = exemplaireService.serialiserExemplaire(exemplaireRetenu);
+  if (exemplaireData) {
+    data.statut = exemplaireData.statut;
+    data.etat = exemplaireData.etat || data.etat;
+    data.exemplaire_id = exemplaireData.id;
+    data.exemplaire = exemplaireData;
+  } else {
+    data.exemplaire_id = null;
+    data.exemplaire = null;
+  }
+
+  return {
+    type,
+    id: article.id,
+    code,
+    [type]: data,
+    exemplaire: exemplaireData,
+    disponibilite
+  };
+}
 
 /**
  * Get adherent barcode image
@@ -78,7 +116,12 @@ const getJeuBarcodeImage = async (req, res) => {
  * Scan and validate barcode
  * POST /api/barcodes/scan
  * Body: { code: "ADH00000001" }
- * Supports: ADH (adherent), JEU, LIV (livre), FLM (film), DSQ (disque)
+ *
+ * Ordre de resolution :
+ *  1. code usager (USA/ADH)
+ *  2. code-barres d'un exemplaire (toutes collections) → notice + exemplaire
+ *  3. code interne de notice (JEU/LIV/FLM/MUS + 8 chiffres)
+ *  4. code-barres de notice, EAN ou ISBN → notice (exemplaire choisi a l'emprunt)
  *
  * Multi-structure: Si X-Structure-Id est fourni, verifie que l'article appartient a la structure
  */
@@ -94,11 +137,39 @@ const scanBarcode = async (req, res) => {
       });
     }
 
-    const decoded = decodeBarcode(code);
+    const codePropre = String(code).trim();
+    const decoded = decodeBarcode(codePropre);
+
+    const verifierStructure = (article) => {
+      if (structureId && article.structure_id && article.structure_id !== structureId) {
+        res.status(403).json({
+          error: 'Forbidden',
+          message: 'Cet article n\'appartient pas a votre structure'
+        });
+        return false;
+      }
+      return true;
+    };
+
+    // 2. Code-barres d'un exemplaire physique (prioritaire sur le code de notice)
+    if (!decoded || decoded.type !== 'utilisateur') {
+      const hit = await exemplaireService.trouverParCodeBarre(codePropre);
+      if (hit) {
+        if (!verifierStructure(hit.article)) return;
+        return res.json(await buildArticleScanResponse(hit.def.type, hit.article, hit.exemplaire, codePropre));
+      }
+    }
+
     if (!decoded) {
-      return res.status(400).json({
-        error: 'Invalid barcode',
-        message: 'Barcode format is invalid'
+      // 4. Code-barres de notice, EAN ou ISBN
+      const notice = await exemplaireService.trouverNoticeParCode(codePropre);
+      if (notice) {
+        if (!verifierStructure(notice.article)) return;
+        return res.json(await buildArticleScanResponse(notice.def.type, notice.article, null, codePropre));
+      }
+      return res.status(404).json({
+        error: 'Not found',
+        message: 'Aucun usager, exemplaire ou article ne correspond a ce code'
       });
     }
 
@@ -181,12 +252,17 @@ const scanBarcode = async (req, res) => {
       });
     }
 
-    res.json({
-      type: responseType,
-      id: decoded.id,
-      code,
-      [responseType]: entity
-    });
+    if (responseType === 'adherent') {
+      return res.json({
+        type: responseType,
+        id: decoded.id,
+        code,
+        [responseType]: entity
+      });
+    }
+
+    // 3. Code interne de notice : la notice est identifiee, l'exemplaire sera choisi a l'emprunt
+    res.json(await buildArticleScanResponse(responseType, entity, null, codePropre));
   } catch (error) {
     logger.error('Scan barcode error:', error);
     res.status(500).json({

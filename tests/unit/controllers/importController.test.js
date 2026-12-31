@@ -4,6 +4,15 @@
  */
 
 const importController = require('../../../backend/controllers/importController');
+
+// Mock du service exemplaires (un exemplaire par notice importee)
+jest.mock('../../../backend/services/exemplaireService', () => ({
+  creerExemplairesInitiaux: jest.fn()
+}));
+const exemplaireService = require('../../../backend/services/exemplaireService');
+beforeEach(() => {
+  exemplaireService.creerExemplairesInitiaux.mockResolvedValue([]);
+});
 const fs = require('fs');
 const csv = require('csv-parser');
 

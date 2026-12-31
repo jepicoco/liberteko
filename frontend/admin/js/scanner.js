@@ -479,7 +479,7 @@ async function handleControlArticle(article, articleType, code) {
   } else {
     // Fallback: mise en rayon directe sans zone de controle
     try {
-      const result = await miseEnRayon(article.id, articleType);
+      const result = await miseEnRayon(article.id, articleType, { exemplaireId: article.exemplaire_id });
 
       if (result.success) {
         playSound('success');
@@ -511,6 +511,7 @@ async function miseEnRayon(articleId, articleType, options = {}) {
     body: JSON.stringify({
       article_type: articleType,
       article_id: articleId,
+      exemplaire_id: options.exemplaireId || undefined,
       nouvel_etat: options.nouvelEtat,
       notes: options.notes,
       envoyer_en_reparation: options.envoyerEnReparation,
@@ -672,7 +673,7 @@ async function flushPendingItems() {
 async function createEmpruntSilent(article, articleType = 'jeu') {
   // Valider silencieusement (sans modal) - on verifie juste les blocages
   if (typeof validateLoan === 'function') {
-    const validation = await validateLoan(currentAdherent.id, article.id, articleType, currentStructureId);
+    const validation = await validateLoan(currentAdherent.id, article.id, articleType, currentStructureId, article.exemplaire_id);
 
     // Verifier s'il y a des blocages reels (pas les avertissements)
     if (validation.blocking && validation.blocking.length > 0) {
@@ -690,6 +691,7 @@ async function createEmpruntSilent(article, articleType = 'jeu') {
     date_retour_prevue: dateRetour.toISOString().split('T')[0]
   };
   empruntData[`${articleType}_id`] = article.id;
+  if (article.exemplaire_id) empruntData.exemplaire_id = article.exemplaire_id;
 
   await empruntsAPI.create(empruntData);
 
@@ -854,6 +856,7 @@ async function createEmprunt(article, articleType = 'jeu') {
       date_retour_prevue: dateRetour.toISOString().split('T')[0]
     };
     empruntData[`${articleType}_id`] = article.id;
+    if (article.exemplaire_id) empruntData.exemplaire_id = article.exemplaire_id;
 
     // Creer l'emprunt via API
     await empruntsAPI.create(empruntData);
@@ -887,7 +890,7 @@ async function processRetour(article, articleType = 'jeu') {
   try {
     // 1. Recuperer les infos de retour enrichies (si fonction disponible)
     if (typeof fetchReturnInfo === 'function') {
-      const returnInfo = await fetchReturnInfo(articleType, article.id, currentStructureId);
+      const returnInfo = await fetchReturnInfo(articleType, article.id, currentStructureId, article.exemplaire_id);
 
       if (returnInfo.found) {
         // Afficher les infos dans la zone dediee

@@ -7,6 +7,7 @@ const {
   sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const exemplaireService = require('../services/exemplaireService');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 const { clampLimit } = require('../utils/pagination');
@@ -105,6 +106,7 @@ const getAllLivres = async (req, res) => {
     }
 
     const { count, rows } = await Livre.findAndCountAll(queryOptions);
+    await exemplaireService.attacherCompteurs('livre', rows);
 
     res.json({
       livres: rows,
@@ -143,6 +145,7 @@ const getLivreById = async (req, res) => {
       });
     }
 
+    await exemplaireService.attacherCompteurs('livre', [livre]);
     res.json({ livre });
   } catch (error) {
     logger.error('Get livre error:', error);
@@ -329,7 +332,21 @@ const createLivre = async (req, res) => {
       createData.code_barre = code_ean;
     }
 
-    // Création + relations dans une même transaction (tout ou rien)
+
+    // Doublon de notice : meme EAN / ISBN deja catalogue → 409 (l'interface propose d'ajouter un exemplaire)
+    const doublon = await exemplaireService.trouverNoticeParIdentifiant('livre', req.body, { structureId: req.structureId });
+    if (doublon && !req.body.forcer_doublon) {
+      return res.status(409).json({
+        error: 'Doublon',
+        code: 'NOTICE_EXISTANTE',
+        message: `Le livre « ${doublon.titre} » existe déjà avec cet identifiant (${doublon.nb_exemplaires} exemplaire(s))`,
+        type: 'livre',
+        article: doublon
+      });
+    }
+
+    // Création + relations + exemplaires dans une même transaction (tout ou rien)
+    let exemplairesCrees = [];
     const livre = await withTransaction(sequelize, async (transaction) => {
       const nouveauLivre = await Livre.create(createData, { transaction });
 
@@ -343,15 +360,24 @@ const createLivre = async (req, res) => {
         editeur_ids: editeur_ids || editeurs
       }, transaction);
 
+      // Exemplaires physiques (1 par defaut, 0 autorise, ou liste detaillee)
+      exemplairesCrees = await exemplaireService.creerExemplairesInitiaux('livre', nouveauLivre, req.body, {
+        userId: req.user?.id,
+        structureId: req.structureId || null,
+        transaction
+      });
+
       return nouveauLivre;
     });
 
     // Recharger avec les associations
     const livreComplet = await Livre.findByPk(livre.id, { include: INCLUDE_REFS });
+    await exemplaireService.attacherCompteurs('livre', [livreComplet]);
 
     res.status(201).json({
       message: 'Livre created successfully',
-      livre: livreComplet
+      livre: livreComplet,
+      exemplaires: exemplairesCrees
     });
   } catch (error) {
     logger.error('Create livre error:', error);
@@ -389,7 +415,7 @@ const updateLivre = async (req, res) => {
       annee_publication, nb_pages, resume, notes,
       format_id, collection_id, emplacement_id,
       prix_indicatif, prix_achat, date_acquisition,
-      etat, statut, image_url, code_ean, valeur_achat,
+      etat, image_url, code_ean, valeur_achat,
       // Relations normalisées - accepte les deux formats
       genre_ids, theme_ids, langue_ids, auteur_ids, editeur_ids,
       genres, themes, langues, auteurs, editeurs,
@@ -422,7 +448,7 @@ const updateLivre = async (req, res) => {
     if (prix_achat !== undefined) livre.prix_achat = prix_achat;
     if (date_acquisition !== undefined) livre.date_acquisition = date_acquisition;
     if (etat !== undefined) livre.etat = etat;
-    if (statut) livre.statut = statut;
+    // Le statut de la notice est derive de ses exemplaires : ignore ici
     if (image_url !== undefined) livre.image_url = image_url;
     // Ne mettre à jour code_barre que si code_ean est fourni et non vide
     if (code_ean) livre.code_barre = code_ean;

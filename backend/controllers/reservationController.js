@@ -12,15 +12,16 @@ const { Reservation, Utilisateur, Jeu, Livre, Film, Disque, Emprunt, ParametresF
 const { Op, Transaction } = require('sequelize');
 const limiteReservationService = require('../services/limiteReservationService');
 const eventTriggerService = require('../services/eventTriggerService');
+const exemplaireService = require('../services/exemplaireService');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 
 // Configuration des modules pour la reservation multi-collection
 const RESERVATION_MODULES = {
-  jeu: { model: Jeu, foreignKey: 'jeu_id', module: 'ludotheque', as: 'jeu' },
-  livre: { model: Livre, foreignKey: 'livre_id', module: 'bibliotheque', as: 'livre' },
-  film: { model: Film, foreignKey: 'film_id', module: 'filmotheque', as: 'film' },
-  disque: { model: Disque, foreignKey: 'cd_id', module: 'discotheque', as: 'disque' }
+  jeu: { model: Jeu, foreignKey: 'jeu_id', empruntFk: 'jeu_id', exemplaireFk: 'exemplaire_jeu_id', module: 'ludotheque', as: 'jeu' },
+  livre: { model: Livre, foreignKey: 'livre_id', empruntFk: 'livre_id', exemplaireFk: 'exemplaire_livre_id', module: 'bibliotheque', as: 'livre' },
+  film: { model: Film, foreignKey: 'film_id', empruntFk: 'film_id', exemplaireFk: 'exemplaire_film_id', module: 'filmotheque', as: 'film' },
+  disque: { model: Disque, foreignKey: 'cd_id', empruntFk: 'disque_id', exemplaireFk: 'exemplaire_disque_id', module: 'discotheque', as: 'disque' }
 };
 
 /**
@@ -396,10 +397,14 @@ const createReservation = async (req, res) => {
 
     const reservation = await Reservation.create(reservationData, { transaction });
 
-    // Mettre a jour le statut de l'article a "reserve" si actuellement disponible
+    // Mettre de cote un exemplaire disponible (statut 'reserve') ; la notice suit par derivation
     if (item.statut === 'disponible') {
-      item.statut = 'reserve';
-      await item.save({ transaction });
+      const exemplaireReserve = await exemplaireService.reserverExemplaireDisponible(itemType, itemId, { transaction });
+      if (!exemplaireReserve) {
+        // Notice historique sans exemplaire
+        item.statut = 'reserve';
+        await item.save({ transaction });
+      }
     }
 
     await transaction.commit();
@@ -509,11 +514,14 @@ const cancelReservation = async (req, res) => {
       transaction
     });
 
-    // Si plus de reservations, remettre l'article en disponible
+    // Si plus de reservations, liberer l'exemplaire mis de cote (ou la notice historique)
     const item = reservation[config.as];
     if (item && item.statut === 'reserve' && remainingReservations === 0) {
-      item.statut = 'disponible';
-      await item.save({ transaction });
+      const libere = await exemplaireService.libererExemplaireReserve(itemType, itemId, { transaction });
+      if (!libere) {
+        item.statut = 'disponible';
+        await item.save({ transaction });
+      }
     }
 
     await transaction.commit();
@@ -607,21 +615,29 @@ const convertToEmprunt = async (req, res) => {
       ? new Date(date_retour_prevue)
       : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
+    // Exemplaire mis de cote pour cette reservation (sinon un exemplaire disponible)
+    const exemplaire = await exemplaireService.trouverExemplaireParStatut(itemType, itemId, ['reserve'], { transaction, lock: true })
+      || await exemplaireService.trouverExemplaireParStatut(itemType, itemId, ['disponible'], { transaction, lock: true });
+
     // Creer l'emprunt
     const empruntData = {
       utilisateur_id: reservation.utilisateur_id,
-      [config.foreignKey]: itemId,
+      [config.empruntFk]: itemId,
       date_emprunt: new Date(),
       date_retour_prevue: dateRetourPrevue,
       statut: 'en_cours',
       commentaire: commentaire || reservation.commentaire
     };
+    if (exemplaire) empruntData[config.exemplaireFk] = exemplaire.id;
 
     const emprunt = await Emprunt.create(empruntData, { transaction });
 
-    // Mettre a jour l'article
+    // Mettre a jour l'exemplaire (ou la notice historique sans exemplaire)
     const item = reservation[config.as];
-    if (item) {
+    if (exemplaire) {
+      await exemplaireService.changerStatutExemplaire(exemplaire, 'emprunte', { transaction });
+      if (item) item.statut = await exemplaireService.syncStatutNotice(itemType, itemId, { transaction });
+    } else if (item) {
       item.statut = 'emprunte';
       await item.save({ transaction });
     }
@@ -845,13 +861,19 @@ const marquerPrete = async (req, res) => {
     reservation.date_expiration = new Date(maintenant.getTime() + joursExpiration * 24 * 60 * 60 * 1000);
     await reservation.save({ transaction });
 
-    // Mettre l'article en statut reserve
+    // Mettre de cote un exemplaire (statut reserve) ; notice historique sans exemplaire : statut direct
     const itemType = reservation.getItemType();
     const config = RESERVATION_MODULES[itemType];
     const item = reservation[config.as];
     if (item) {
-      item.statut = 'reserve';
-      await item.save({ transaction });
+      const dejaReserve = await exemplaireService.trouverExemplaireParStatut(itemType, item.id, ['reserve'], { transaction });
+      const exemplaireReserve = dejaReserve || await exemplaireService.reserverExemplaireDisponible(itemType, item.id, { transaction });
+      if (exemplaireReserve) {
+        item.statut = await exemplaireService.syncStatutNotice(itemType, item.id, { transaction });
+      } else {
+        item.statut = 'reserve';
+        await item.save({ transaction });
+      }
     }
 
     await transaction.commit();

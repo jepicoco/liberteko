@@ -11,6 +11,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const { Op } = require('sequelize');
 const { Reservation, Utilisateur, Jeu, Livre, Film, Disque, ParametresFront, sequelize } = require('../models');
+const exemplaireService = require('../services/exemplaireService');
 const eventTriggerService = require('../services/eventTriggerService');
 const logger = require('../utils/logger');
 
@@ -104,9 +105,13 @@ class ReservationExpirationsJob {
             // Recalculer les positions dans la file
             await this.recalculerPositions(itemIdField, itemId, transaction);
 
-            // Mettre l'article en statut 'reserve'
+            // Conserver un exemplaire de cote pour le suivant (notice historique : statut direct)
             if (lockedArticle) {
-              await lockedArticle.update({ statut: 'reserve' }, { transaction });
+              const dejaReserve = await exemplaireService.trouverExemplaireParStatut(articleType, itemId, ['reserve'], { transaction });
+              const exemplaireReserve = dejaReserve || await exemplaireService.reserverExemplaireDisponible(articleType, itemId, { transaction });
+              if (!exemplaireReserve) {
+                await lockedArticle.update({ statut: 'reserve' }, { transaction });
+              }
             }
 
             // Notifier le nouveau reservataire
@@ -121,9 +126,12 @@ class ReservationExpirationsJob {
 
             logger.info(`[ReservationExpirations] Reservation ${reservation.id} expiree, prochaine: ${prochaineReservation.id}`);
           } else {
-            // Pas de suivant - remettre l'article en disponible
+            // Pas de suivant - liberer l'exemplaire mis de cote (notice historique : statut direct)
             if (lockedArticle) {
-              await lockedArticle.update({ statut: 'disponible' }, { transaction });
+              const libere = await exemplaireService.libererExemplaireReserve(articleType, itemId, { transaction });
+              if (!libere) {
+                await lockedArticle.update({ statut: 'disponible' }, { transaction });
+              }
             }
             logger.info(`[ReservationExpirations] Reservation ${reservation.id} expiree, article remis en disponible`);
           }

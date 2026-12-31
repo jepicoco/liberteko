@@ -4,6 +4,22 @@
  */
 
 const filmController = require('../../../backend/controllers/filmController');
+
+// Mock du service exemplaires (compteurs, doublons, exemplaires initiaux)
+jest.mock('../../../backend/services/exemplaireService', () => ({
+  attacherCompteurs: jest.fn(),
+  trouverNoticeParIdentifiant: jest.fn(),
+  creerExemplairesInitiaux: jest.fn(),
+  resumeDisponibilite: jest.fn()
+}));
+const exemplaireService = require('../../../backend/services/exemplaireService');
+
+beforeEach(() => {
+  exemplaireService.attacherCompteurs.mockImplementation(async (type, rows) => rows);
+  exemplaireService.trouverNoticeParIdentifiant.mockResolvedValue(null);
+  exemplaireService.creerExemplairesInitiaux.mockResolvedValue([]);
+  exemplaireService.resumeDisponibilite.mockResolvedValue({ nb_exemplaires: 0, nb_disponibles: 0 });
+});
 const { Op } = require('sequelize');
 
 // Helper pour créer des mocks req/res/next

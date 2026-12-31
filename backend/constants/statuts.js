@@ -3,10 +3,18 @@
  */
 
 /** Statuts d'un exemplaire physique (ENUM des tables exemplaires_*) */
-const EXEMPLAIRE_STATUTS = Object.freeze(['disponible', 'emprunte', 'reserve', 'maintenance', 'perdu', 'archive', 'sorti']);
+const EXEMPLAIRE_STATUTS = Object.freeze(['disponible', 'emprunte', 'reserve', 'en_controle', 'maintenance', 'perdu', 'archive', 'sorti']);
 
 /** Statuts considérés comme « en stock » (présents dans les rayons ou en circulation) */
-const EXEMPLAIRE_STATUTS_EN_STOCK = Object.freeze(['disponible', 'emprunte', 'reserve', 'maintenance']);
+const EXEMPLAIRE_STATUTS_EN_STOCK = Object.freeze(['disponible', 'emprunte', 'reserve', 'en_controle', 'maintenance']);
+
+/**
+ * Statuts possibles d'une notice (Jeu, Livre, Film, Disque). Depuis la V0.9.1 le statut
+ * d'une notice est DERIVE de ses exemplaires : il vaut le premier statut de cette liste
+ * porte par au moins un exemplaire. Une notice sans exemplaire est 'indisponible'.
+ */
+const NOTICE_STATUT_PRIORITE = Object.freeze(['disponible', 'reserve', 'en_controle', 'emprunte', 'maintenance', 'perdu', 'sorti', 'archive']);
+const NOTICE_STATUT_SANS_EXEMPLAIRE = 'indisponible';
 
 /** Statuts considérés comme « hors stock » (ne comptent plus dans la valeur du fonds) */
 const EXEMPLAIRE_STATUTS_HORS_STOCK = Object.freeze(['perdu', 'archive', 'sorti']);
@@ -38,6 +46,8 @@ const INVENTAIRE_SCAN_RESULTATS = Object.freeze(['trouve', 'inattendu', 'inconnu
 
 module.exports = {
   EXEMPLAIRE_STATUTS,
+  NOTICE_STATUT_PRIORITE,
+  NOTICE_STATUT_SANS_EXEMPLAIRE,
   EXEMPLAIRE_STATUTS_EN_STOCK,
   EXEMPLAIRE_STATUTS_HORS_STOCK,
   EXEMPLAIRE_ETATS,

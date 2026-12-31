@@ -4,6 +4,22 @@
  */
 
 const jeuController = require('../../../backend/controllers/jeuController');
+
+// Mock du service exemplaires (compteurs, doublons, exemplaires initiaux)
+jest.mock('../../../backend/services/exemplaireService', () => ({
+  attacherCompteurs: jest.fn(),
+  trouverNoticeParIdentifiant: jest.fn(),
+  creerExemplairesInitiaux: jest.fn(),
+  resumeDisponibilite: jest.fn()
+}));
+const exemplaireService = require('../../../backend/services/exemplaireService');
+
+beforeEach(() => {
+  exemplaireService.attacherCompteurs.mockImplementation(async (type, rows) => rows);
+  exemplaireService.trouverNoticeParIdentifiant.mockResolvedValue(null);
+  exemplaireService.creerExemplairesInitiaux.mockResolvedValue([]);
+  exemplaireService.resumeDisponibilite.mockResolvedValue({ nb_exemplaires: 0, nb_disponibles: 0 });
+});
 const { Op } = require('sequelize');
 
 // Helper pour creer des mocks req/res/next
@@ -571,9 +587,16 @@ describe('jeuController - createJeu', () => {
     );
 
     expect(res.status).toHaveBeenCalledWith(201);
+    expect(exemplaireService.creerExemplairesInitiaux).toHaveBeenCalledWith(
+      'jeu',
+      mockCreatedJeu,
+      req.body,
+      expect.objectContaining({ transaction: expect.anything() })
+    );
     expect(res.json).toHaveBeenCalledWith({
       message: 'Jeu created successfully',
-      jeu: mockJeuComplet
+      jeu: mockJeuComplet,
+      exemplaires: []
     });
   });
 
@@ -867,7 +890,8 @@ describe('jeuController - updateJeu', () => {
     expect(mockJeu.nb_joueurs_max).toBe(6);
     expect(mockJeu.duree_partie).toBe(120);
     expect(mockJeu.description).toBe('Nouvelle description');
-    expect(mockJeu.statut).toBe('indisponible');
+    // Le statut de la notice est derive de ses exemplaires : la valeur envoyee est ignoree
+    expect(mockJeu.statut).toBeUndefined();
     expect(mockJeu.emplacement_id).toBe(2);
     expect(mockJeu.gamme_id).toBe(3);
     expect(mockJeu.prix_achat).toBe(60);

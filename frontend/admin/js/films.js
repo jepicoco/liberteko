@@ -185,7 +185,7 @@ function renderFilms(list) {
                 ? `<img src="${film.image_url}" class="card-img-top" alt="${escapeHtml(film.titre)}" onerror="this.outerHTML='<div class=card-img-placeholder><i class=bi bi-film></i></div>'">`
                 : '<div class="card-img-placeholder"><i class="bi bi-film"></i></div>'
               }
-              <span class="status-badge bg-${getStatutColor(film.statut)}">${getStatutLabel(film.statut)}</span>
+              ${NoticeExemplaires.badgeDispo(film, 'status-badge')}
             </div>
             <div class="card-body">
               <h6 class="card-title text-truncate" title="${escapeHtml(film.titre)}">${escapeHtml(film.titre)}</h6>
@@ -267,7 +267,7 @@ function renderFilms(list) {
                   ${getClassificationLabel(film.classification)}
                 </span>
               </td>
-              <td>${formatStatut(film.statut)}</td>
+              <td>${NoticeExemplaires.badgeDispo(film)}</td>
               ${actionsVisible ? `
               <td>
                 <div class="btn-group btn-group-sm">
@@ -520,6 +520,7 @@ function openCreateModal() {
   clearTomSelects();
   document.getElementById('acteursContainer').innerHTML = '';
   addActeurRow();
+  NoticeExemplaires.setMode(false);
 
   if (!modalInstance) {
     modalInstance = new bootstrap.Modal(document.getElementById('filmModal'));
@@ -701,12 +702,9 @@ async function editFilm(id) {
     // Gestion
     document.getElementById('support_id').value = film.support_id || '';
     document.getElementById('emplacement_id').value = film.emplacement_id || '';
-    document.getElementById('statut').value = film.statut || 'disponible';
-    document.getElementById('etat').value = film.etat || 'bon';
-    document.getElementById('date_acquisition').value = film.date_acquisition || '';
+    NoticeExemplaires.setMode(true, film);
     document.getElementById('nb_emprunts').value = film.nb_emprunts || 0;
     document.getElementById('prix_indicatif').value = film.prix_indicatif || '';
-    document.getElementById('prix_achat').value = film.prix_achat || '';
     document.getElementById('notes').value = film.notes || '';
 
     // Tom Selects
@@ -787,11 +785,7 @@ document.getElementById('filmForm').addEventListener('submit', async (e) => {
       classification: document.getElementById('classification').value,
       support_id: document.getElementById('support_id').value || null,
       emplacement_id: document.getElementById('emplacement_id').value || null,
-      statut: document.getElementById('statut').value,
-      etat: document.getElementById('etat').value,
-      date_acquisition: document.getElementById('date_acquisition').value || null,
       prix_indicatif: document.getElementById('prix_indicatif').value || null,
-      prix_achat: document.getElementById('prix_achat').value || null,
       notes: document.getElementById('notes').value || null,
       genres: tsGenres.getValue().map(Number),
       themes: tsThemes.getValue().map(Number),
@@ -803,8 +797,10 @@ document.getElementById('filmForm').addEventListener('submit', async (e) => {
     };
 
     if (!id) {
-      await filmsAPI.create(formData);
-      showToast('Film créé avec succès', 'success');
+      Object.assign(formData, NoticeExemplaires.collectPayload());
+      const resultat = await NoticeExemplaires.creerAvecDoublon(() => filmsAPI.create(formData), formData);
+      if (resultat === 'cancel') return;
+      showToast(resultat === 'added' ? 'Exemplaire(s) ajoute(s) a la notice existante' : 'Film créé avec succès', 'success');
     } else {
       await filmsAPI.update(id, formData);
       showToast('Film modifié avec succès', 'success');
@@ -1369,6 +1365,10 @@ async function searchByScanner(code) {
   document.getElementById('scannerSearchCode').textContent = code;
 
   try {
+    if (await NoticeExemplaires.checkLocal(code)) {
+      document.getElementById('scannerSearching').classList.add('d-none');
+      return;
+    }
     const result = await lookupAPI.search(code, 'film');
 
     document.getElementById('scannerSearching').classList.add('d-none');
@@ -1505,6 +1505,10 @@ async function doLookup() {
   document.getElementById('btnUseResults').classList.add('d-none');
 
   try {
+    if (await NoticeExemplaires.checkLocal(input)) {
+      document.getElementById('lookupLoading').classList.add('d-none');
+      return;
+    }
     const result = await lookupAPI.search(input, 'film');
 
     document.getElementById('lookupLoading').classList.add('d-none');
@@ -1624,4 +1628,16 @@ document.querySelectorAll('#scanModeTabs button').forEach(tab => {
       stopCamera();
     }
   });
+});
+
+
+// ========== Bloc notice / exemplaires (partage) ==========
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof NoticeExemplaires !== 'undefined') {
+    NoticeExemplaires.init('film', {
+      onManage: (article) => openExemplairesModal(article.id, article.titre),
+      onOpen: (article) => editFilm(article.id),
+      onAdded: () => loadFilms()
+    });
+  }
 });

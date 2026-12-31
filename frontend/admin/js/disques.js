@@ -197,7 +197,7 @@ function renderDisques(list) {
                 ? `<img src="${disque.image_url}" class="card-img-top" alt="${escapeHtml(disque.titre)}" onerror="this.outerHTML='<div class=card-img-placeholder><i class=bi bi-vinyl></i></div>'">`
                 : '<div class="card-img-placeholder"><i class="bi bi-vinyl"></i></div>'
               }
-              <span class="status-badge bg-${getStatutColor(disque.statut)}">${getStatutLabel(disque.statut)}</span>
+              ${NoticeExemplaires.badgeDispo(disque, 'status-badge')}
             </div>
             <div class="card-body">
               <h6 class="card-title text-truncate" title="${escapeHtml(disque.titre)}">${escapeHtml(disque.titre)}</h6>
@@ -286,7 +286,7 @@ function renderDisques(list) {
                   ? disque.genresRef.slice(0, 2).map(g => `<span class="badge bg-info badge-ref">${g.nom}</span>`).join('') + (disque.genresRef.length > 2 ? `<span class="badge bg-secondary badge-ref">+${disque.genresRef.length - 2}</span>` : '')
                   : '-'}
               </td>
-              <td>${formatStatut(disque.statut)}</td>
+              <td>${NoticeExemplaires.badgeDispo(disque)}</td>
               ${actionsVisible ? `
               <td>
                 <div class="btn-group btn-group-sm">
@@ -447,6 +447,7 @@ function openCreateModal() {
   clearTomSelects();
   document.getElementById('artistesContainer').innerHTML = '';
   addArtisteRow();
+  NoticeExemplaires.setMode(false);
 
   // Show first tab
   const firstTab = document.querySelector('#disqueModal .nav-link');
@@ -588,11 +589,8 @@ async function editDisque(id) {
 
     // Gestion
     document.getElementById('emplacement_id').value = disque.emplacement_id || '';
-    document.getElementById('statut').value = disque.statut || 'disponible';
-    document.getElementById('etat').value = disque.etat || 'bon';
-    document.getElementById('date_acquisition').value = disque.date_acquisition || '';
+    NoticeExemplaires.setMode(true, disque);
     document.getElementById('prix_indicatif').value = disque.prix_indicatif || '';
-    document.getElementById('prix_achat').value = disque.prix_achat || '';
     document.getElementById('notes').value = disque.notes || '';
 
     // Tom Selects
@@ -674,19 +672,17 @@ document.getElementById('disqueForm').addEventListener('submit', async (e) => {
       format_id: document.getElementById('format_id').value || null,
       label_id: tsLabel.getValue() || null,
       emplacement_id: document.getElementById('emplacement_id').value || null,
-      statut: document.getElementById('statut').value,
-      etat: document.getElementById('etat').value,
-      date_acquisition: document.getElementById('date_acquisition').value || null,
       prix_indicatif: document.getElementById('prix_indicatif').value || null,
-      prix_achat: document.getElementById('prix_achat').value || null,
       notes: document.getElementById('notes').value || null,
       genres: tsGenres.getValue().map(Number),
       artistes: getArtistesFromForm()
     };
 
     if (!id) {
-      await disquesAPI.create(formData);
-      showToast('Disque cree avec succes', 'success');
+      Object.assign(formData, NoticeExemplaires.collectPayload());
+      const resultat = await NoticeExemplaires.creerAvecDoublon(() => disquesAPI.create(formData), formData);
+      if (resultat === 'cancel') return;
+      showToast(resultat === 'added' ? 'Exemplaire(s) ajoute(s) a la notice existante' : 'Disque cree avec succes', 'success');
     } else {
       await disquesAPI.update(id, formData);
       showToast('Disque modifie avec succes', 'success');
@@ -1055,6 +1051,10 @@ async function doLookup() {
   document.getElementById('btnUseResults').classList.add('d-none');
 
   try {
+    if (await NoticeExemplaires.checkLocal(input)) {
+      document.getElementById('lookupLoading').classList.add('d-none');
+      return;
+    }
     // Utilise l'API generique avec collection 'disque'
     const result = await lookupAPI.search(input, 'disque');
 
@@ -1194,4 +1194,16 @@ async function stopCameraScan() {
 
 document.getElementById('lookupModal').addEventListener('hidden.bs.modal', () => {
   stopCameraScan();
+});
+
+
+// ========== Bloc notice / exemplaires (partage) ==========
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof NoticeExemplaires !== 'undefined') {
+    NoticeExemplaires.init('disque', {
+      onManage: (article) => openExemplairesModal(article.id, article.titre),
+      onOpen: (article) => editDisque(article.id),
+      onAdded: () => loadDisques()
+    });
+  }
 });

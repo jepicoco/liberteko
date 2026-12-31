@@ -122,11 +122,12 @@ function sendError(res, error, message = DEFAULT_MESSAGE, status = null) {
  * @param {string} message
  * @param {number} [status=400]
  */
-function createHttpError(message, status = 400) {
+function createHttpError(message, status = 400, details = null) {
   const err = new Error(message);
   err.status = status;
   err.expose = true;
   err.isOperational = true;
+  if (details && typeof details === 'object') err.details = details;
   return err;
 }
 

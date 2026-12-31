@@ -140,7 +140,10 @@ const apiRequest = async (endpoint, options = {}) => {
   }
 
   if (!response.ok) {
-    throw new Error(data.message || data.error || `API request failed (${response.status})`);
+    const error = new Error(data.message || data.error || `API request failed (${response.status})`);
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
 
   return data;
@@ -1348,6 +1351,14 @@ const exemplairesAPI = {
    */
   async findByBarcode(codeBarre) {
     return await apiRequest(`/exemplaires/by-barcode/${codeBarre}`);
+  },
+
+  /**
+   * Notice locale correspondant a un EAN / ISBN / code-barres (tous modules)
+   * @returns {{found: boolean, module?: string, article?: object, exemplaires?: object[]}}
+   */
+  async searchByEan(code) {
+    return await apiRequest(`/exemplaires/search-by-ean/${encodeURIComponent(code)}`);
   },
 
   /**

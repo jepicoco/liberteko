@@ -393,6 +393,10 @@ const ExemplaireLivre = ExemplaireLivreModel(sequelize);
 const ExemplaireFilm = ExemplaireFilmModel(sequelize);
 const ExemplaireDisque = ExemplaireDisqueModel(sequelize);
 
+// Le statut d'une notice est derive de ses exemplaires : hooks de synchronisation
+const { attachNoticeSyncHooks } = require('./hooks/exemplaireNoticeSync');
+attachNoticeSyncHooks({ jeu: ExemplaireJeu, livre: ExemplaireLivre, film: ExemplaireFilm, disque: ExemplaireDisque });
+
 // Initialize Configuration API (lookup EAN/ISBN externe)
 const ConfigurationAPI = ConfigurationAPIModel(sequelize);
 

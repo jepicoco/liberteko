@@ -25,6 +25,7 @@ const {
   GroupeFrontend
 } = require('../models');
 const RechercheNaturelleService = require('../services/rechercheNaturelleService');
+const exemplaireService = require('../services/exemplaireService');
 const {
   isNouveau,
   getParamsNouveaute,
@@ -488,6 +489,13 @@ const getCatalogueItem = async (req, res) => {
 
     if (!item) {
       return res.status(404).json({ error: 'Item non trouve' });
+    }
+
+    // Disponibilite reelle : nombre d'exemplaires et d'exemplaires disponibles
+    try {
+      Object.assign(item, await exemplaireService.resumeDisponibilite(type, item.id));
+    } catch (err) {
+      logger.warn(`Compteurs d'exemplaires indisponibles pour ${type} #${item.id}: ${err.message}`);
     }
 
     res.json(item);

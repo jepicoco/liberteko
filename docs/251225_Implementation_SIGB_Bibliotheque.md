@@ -50,7 +50,14 @@ Le projet Liberteko dispose deja d'une base solide pour la gestion de bibliotheq
 
 ### 2.1 Modele Notice / Exemplaire
 
-**Status: IMPLEMENTE**
+**Status: IMPLEMENTE (V0.9.1 - 2026-12-31)**
+
+Jusqu'en V0.9.0 les tables d'exemplaires existaient mais la circulation (emprunts,
+retours, reservations, scanner) et la creation de notices travaillaient encore au
+niveau de la notice. Depuis V0.9.1 : la creation d'une notice cree ses N exemplaires,
+le statut de la notice est derive de ses exemplaires, les emprunts referencent
+`exemplaire_*_id`, et un doublon d'EAN / ISBN est detecte (409). Voir `docs/STOCK.md`,
+section « Modele notice / exemplaires ».
 
 Le systeme distingue correctement:
 - **Notice** (`Livre`, `Jeu`, `Film`, `Disque`) = Fiche bibliographique

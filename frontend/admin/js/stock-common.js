@@ -11,11 +11,11 @@ const STOCK_TYPES = {
 };
 
 const STATUT_LABELS = {
-  disponible: 'Disponible', emprunte: 'Emprunté', reserve: 'Réservé', maintenance: 'Maintenance',
+  disponible: 'Disponible', emprunte: 'Emprunté', reserve: 'Réservé', en_controle: 'En contrôle', maintenance: 'Maintenance',
   perdu: 'Perdu', archive: 'Archivé', sorti: 'Sorti'
 };
 const STATUT_BADGES = {
-  disponible: 'success', emprunte: 'primary', reserve: 'info', maintenance: 'warning',
+  disponible: 'success', emprunte: 'primary', reserve: 'info', en_controle: 'warning', maintenance: 'warning',
   perdu: 'danger', archive: 'secondary', sorti: 'dark'
 };
 const ETAT_LABELS = { neuf: 'Neuf', tres_bon: 'Très bon', bon: 'Bon', acceptable: 'Acceptable', mauvais: 'Mauvais' };

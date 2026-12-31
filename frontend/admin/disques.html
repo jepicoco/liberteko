@@ -333,6 +333,8 @@
 
               <!-- Tab Gestion -->
               <div class="tab-pane fade" id="tab-gestion">
+                <!-- Bloc exemplaires (notice-exemplaires.js) -->
+                <div id="nxBlock" data-type="disque"></div>
                 <div class="row mb-3">
                   <div class="col-md-4">
                     <label class="form-label">Emplacement</label>
@@ -340,43 +342,12 @@
                       <option value="">-- Selectionner --</option>
                     </select>
                   </div>
-                  <div class="col-md-4">
-                    <label class="form-label">Statut</label>
-                    <select class="form-select" id="statut">
-                      <option value="disponible">Disponible</option>
-                      <option value="emprunte">Emprunte</option>
-                      <option value="maintenance">En maintenance</option>
-                      <option value="perdu">Perdu</option>
-                      <option value="archive">Archive</option>
-                    </select>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label">Etat</label>
-                    <select class="form-select" id="etat">
-                      <option value="neuf">Neuf</option>
-                      <option value="tres_bon">Tres bon</option>
-                      <option value="bon" selected>Bon</option>
-                      <option value="acceptable">Acceptable</option>
-                      <option value="mauvais">Mauvais</option>
-                    </select>
-                  </div>
                 </div>
                 <div class="row mb-3">
-                  <div class="col-md-4">
-                    <label class="form-label">Date d'acquisition</label>
-                    <input type="date" class="form-control" id="date_acquisition">
-                  </div>
                   <div class="col-md-4">
                     <label class="form-label">Prix indicatif</label>
                     <div class="input-group">
                       <input type="number" class="form-control" id="prix_indicatif" step="0.01" min="0">
-                      <span class="input-group-text">EUR</span>
-                    </div>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label">Prix d'achat</label>
-                    <div class="input-group">
-                      <input type="number" class="form-control" id="prix_achat" step="0.01" min="0">
                       <span class="input-group-text">EUR</span>
                     </div>
                   </div>
@@ -707,6 +678,7 @@
   <script src="js/admin-template.js"></script>
   <script src="js/pagination.js"></script>
   <script src="js/thematiques-article.js"></script>
+  <script src="js/notice-exemplaires.js"></script>
   <script src="js/disques.js"></script>
 </body>
 </html>

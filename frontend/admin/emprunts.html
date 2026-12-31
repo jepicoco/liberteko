@@ -604,6 +604,9 @@
         } else if (['jeu', 'livre', 'film', 'disque'].includes(data.type)) {
           const article = data[data.type];
           article._type = data.type;
+          // Exemplaire precis identifie par le code scanne (code-barre d'exemplaire)
+          article._exemplaire_id = data.exemplaire ? data.exemplaire.id : (article.exemplaire_id || null);
+          if (data.exemplaire) article._exemplaire = data.exemplaire;
           selectArticle(currentModule, article);
         } else {
           showToast('Code-barre non reconnu', 'warning');
@@ -888,7 +891,12 @@
         }
 
         resultsDiv.innerHTML = results.slice(0, 15).map(article => {
-          const statutClass = article.statut === 'disponible' ? 'success' : article.statut === 'emprunte' ? 'warning' : 'secondary';
+          const statutClass = article.nb_exemplaires != null
+            ? (article.nb_disponibles > 0 ? 'success' : 'warning')
+            : (article.statut === 'disponible' ? 'success' : article.statut === 'emprunte' ? 'warning' : 'secondary');
+          const dispoLabel = article.nb_exemplaires != null
+            ? `${article.nb_disponibles || 0}/${article.nb_exemplaires} dispo`
+            : article.statut;
           return `
             <div class="search-result-item" onclick='selectArticle("${moduleCode}", ${JSON.stringify(article).replace(/'/g, "&#39;")})'>
               <span class="type-badge ${article._type}"><i class="bi ${article._icon}"></i></span>
@@ -896,7 +904,7 @@
                 <strong>${article.titre || article.nom}</strong>
                 <small class="d-block text-muted">${article.code_barre || ''} ${config.searchAll ? '- ' + article._label : ''}</small>
               </div>
-              <span class="badge bg-${statutClass}">${article.statut}</span>
+              <span class="badge bg-${statutClass}">${dispoLabel}</span>
             </div>
           `;
         }).join('');
@@ -921,6 +929,12 @@
         'indisponible': 'secondary'
       };
       const statutColor = statutColors[article.statut] || 'secondary';
+      const dispoInfo = article.nb_exemplaires != null
+        ? `<span class="badge bg-light text-dark border ms-1">${article.nb_disponibles || 0}/${article.nb_exemplaires} dispo</span>`
+        : '';
+      const exemplaireInfo = article._exemplaire
+        ? `<span class="badge bg-secondary ms-1">Ex. n°${article._exemplaire.numero_exemplaire || '?'}${article._exemplaire.code_barre ? ' · ' + article._exemplaire.code_barre : ''}</span>`
+        : '';
 
       // Afficher la position si l'usager a une reservation
       const positionInfo = article._userReservationPosition
@@ -935,6 +949,7 @@
             <small class="d-block">
               ${article._label || config.articleLabel} -
               <span class="badge bg-${statutColor}">${article.statut}</span>
+              ${dispoInfo}${exemplaireInfo}
               ${positionInfo}
             </small>
           </div>
@@ -1205,6 +1220,9 @@
         adherent_id: state.selectedUsager.id,
         [idFieldMap[articleType]]: state.selectedArticle.id
       };
+      if (state.selectedArticle._exemplaire_id) {
+        empruntData.exemplaire_id = state.selectedArticle._exemplaire_id;
+      }
 
       try {
         // Fermer le modal si ouvert

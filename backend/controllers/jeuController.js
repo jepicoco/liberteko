@@ -10,6 +10,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 const eanLookupService = require('../services/eanLookupService');
+const exemplaireService = require('../services/exemplaireService');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 const { clampLimit } = require('../utils/pagination');
@@ -138,6 +139,7 @@ const getAllJeux = async (req, res) => {
     }
 
     const { count, rows } = await Jeu.findAndCountAll(queryOptions);
+    await exemplaireService.attacherCompteurs('jeu', rows);
 
     res.json({
       jeux: rows,
@@ -193,6 +195,7 @@ const getJeuById = async (req, res) => {
       });
     }
 
+    await exemplaireService.attacherCompteurs('jeu', [jeu]);
     res.json({ jeu });
   } catch (error) {
     logger.error('Get jeu error:', error);
@@ -322,7 +325,21 @@ const createJeu = async (req, res) => {
       });
     }
 
-    // Création + relations dans une même transaction (tout ou rien)
+
+    // Doublon de notice : meme EAN / ISBN deja catalogue → 409 (l'interface propose d'ajouter un exemplaire)
+    const doublon = await exemplaireService.trouverNoticeParIdentifiant('jeu', req.body, { structureId: req.structureId });
+    if (doublon && !req.body.forcer_doublon) {
+      return res.status(409).json({
+        error: 'Doublon',
+        code: 'NOTICE_EXISTANTE',
+        message: `Le jeu « ${doublon.titre} » existe déjà avec cet identifiant (${doublon.nb_exemplaires} exemplaire(s))`,
+        type: 'jeu',
+        article: doublon
+      });
+    }
+
+    // Création + relations + exemplaires dans une même transaction (tout ou rien)
+    let exemplairesCrees = [];
     const jeu = await withTransaction(sequelize, async (transaction) => {
       const nouveauJeu = await Jeu.create({
         titre,
@@ -391,6 +408,13 @@ const createJeu = async (req, res) => {
         await syncJeuEans(nouveauJeu.id, eans, transaction);
       }
 
+      // Exemplaires physiques (1 par defaut, 0 autorise, ou liste detaillee)
+      exemplairesCrees = await exemplaireService.creerExemplairesInitiaux('jeu', nouveauJeu, req.body, {
+        userId: req.user?.id,
+        structureId: req.structureId || null,
+        transaction
+      });
+
       return nouveauJeu;
     });
 
@@ -398,10 +422,12 @@ const createJeu = async (req, res) => {
     const jeuComplet = await Jeu.findByPk(jeu.id, {
       include: [...INCLUDE_REFS, { model: JeuEan, as: 'eans', attributes: ['id', 'ean', 'principal', 'source'] }]
     });
+    await exemplaireService.attacherCompteurs('jeu', [jeuComplet]);
 
     res.status(201).json({
       message: 'Jeu created successfully',
-      jeu: jeuComplet
+      jeu: jeuComplet,
+      exemplaires: exemplairesCrees
     });
   } catch (error) {
     logger.error('Create jeu error:', error);
@@ -432,7 +458,7 @@ const updateJeu = async (req, res) => {
       nb_joueurs_min, nb_joueurs_max, duree_partie,
       categorie, categories, themes, mecanismes, langues,
       description, regles_url, image_url,
-      statut, emplacement, emplacement_id, gamme_id,
+      emplacement, emplacement_id, gamme_id,
       date_acquisition, prix_achat, prix_indicatif, notes,
       sous_titre, type_jeu, illustrateur, univers, dimensions, poids,
       gratuit, etat, proprietaire, cadeau, prive, protege, organise,
@@ -483,7 +509,7 @@ const updateJeu = async (req, res) => {
     if (description !== undefined) jeu.description = description;
     if (regles_url !== undefined) jeu.regles_url = regles_url;
     if (image_url !== undefined) jeu.image_url = image_url;
-    if (statut) jeu.statut = statut;
+    // Le statut de la notice est derive de ses exemplaires : ignore ici
     if (etat !== undefined) jeu.etat = etat;
     if (emplacement !== undefined) jeu.emplacement = emplacement;
     if (emplacement_id !== undefined) jeu.emplacement_id = emplacement_id;

@@ -23,6 +23,7 @@ const {
   sequelize
 } = require('../models');
 const marcParserService = require('../services/marcParserService');
+const exemplaireService = require('../services/exemplaireService');
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
@@ -652,11 +653,13 @@ const confirmImport = async (req, res) => {
 
       // Déclaré hors transaction : utilisé ensuite pour l'événement de progression
       let existing = null;
+      let estNouveau = false;
 
       try {
         await sequelize.transaction(async (t) => {
           // Chercher un livre existant (par ISBN)
           existing = null;
+          estNouveau = false;
           if (dto.isbn) {
             existing = await Livre.findOne({
               where: { isbn: dto.isbn },
@@ -691,20 +694,30 @@ const confirmImport = async (req, res) => {
           } else {
             livreInstance = await Livre.create(livreData, { transaction: t });
             imported++;
+            estNouveau = true;
           }
 
           // Creer les relations
           if (livreInstance) {
             await createLivreRelations(livreInstance, dto, t);
 
-            // Creer un exemplaire si demande et lot BDP existant
-            if (createExemplaires && lotBDP) {
-              await ExemplaireLivre.create({
-                livre_id: livreInstance.id,
-                lot_bdp_id: lotBDP.id,
-                statut: 'disponible',
-                structure_id: session.structure_id
-              }, { transaction: t });
+            // Exemplaire physique : toujours pour une nouvelle notice ; pour une notice existante
+            // uniquement dans le cadre d'un lot BDP (chaque ligne du lot = une copie recue)
+            if (createExemplaires && (estNouveau || lotBDP)) {
+              const [exemplaire] = await exemplaireService.creerExemplairesInitiaux('livre', livreInstance, {
+                nb_exemplaires: 1,
+                code_barre_exemplaire: dto.code_barre || null,
+                prix_achat: dto.prix_achat,
+                date_acquisition: dto.date_acquisition
+              }, {
+                transaction: t,
+                structureId: session.structure_id,
+                source: 'import',
+                motif: lotBDP ? `Lot BDP ${lotBDP.numero_lot}` : 'Import de notices'
+              });
+              if (exemplaire && lotBDP) {
+                await exemplaire.update({ lot_bdp_id: lotBDP.id }, { transaction: t, skipNoticeSync: true });
+              }
             }
           }
         });

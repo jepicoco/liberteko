@@ -18,9 +18,18 @@ const {
   sequelize
 } = require('../models');
 const { Op } = require('sequelize');
+const exemplaireService = require('../services/exemplaireService');
 const logger = require('../utils/logger');
 const { clampLimit } = require('../utils/pagination');
 const { createReferentielCrud } = require('../utils/referentielCrud');
+
+// Cles du payload qui concernent les exemplaires (ou le pilotage), pas la notice Film
+const CLES_HORS_NOTICE = ['exemplaires', 'nb_exemplaires', 'codes_barres', 'code_barre_exemplaire', 'provenance_id', 'forcer_doublon', 'statut'];
+function sansClesHorsNotice(data) {
+  const copie = { ...data };
+  for (const cle of CLES_HORS_NOTICE) delete copie[cle];
+  return copie;
+}
 
 // Include configurations for queries
 const INCLUDE_REFS = [
@@ -145,6 +154,8 @@ exports.getAll = async (req, res) => {
       distinct: true
     });
 
+    await exemplaireService.attacherCompteurs('film', films);
+
     res.json({
       films,
       pagination: {
@@ -171,6 +182,7 @@ exports.getById = async (req, res) => {
       return res.status(404).json({ error: 'Film non trouvé' });
     }
 
+    await exemplaireService.attacherCompteurs('film', [film]);
     res.json(film);
   } catch (error) {
     logger.error('Error fetching film:', error);
@@ -194,9 +206,23 @@ exports.create = async (req, res) => {
       ...filmData
     } = req.body;
 
-    // Create the film avec structure_id
+    // Doublon de notice : meme EAN deja catalogue → 409 (l'interface propose d'ajouter un exemplaire)
+    const doublon = await exemplaireService.trouverNoticeParIdentifiant('film', req.body, { structureId: req.structureId });
+    if (doublon && !req.body.forcer_doublon) {
+      await t.rollback();
+      return res.status(409).json({
+        error: 'Doublon',
+        code: 'NOTICE_EXISTANTE',
+        message: `Le film « ${doublon.titre} » existe déjà avec cet EAN (${doublon.nb_exemplaires} exemplaire(s))`,
+        type: 'film',
+        article: doublon
+      });
+    }
+
+    // Create the film avec structure_id (le statut est derive des exemplaires)
     const film = await Film.create({
-      ...filmData,
+      ...sansClesHorsNotice(filmData),
+      statut: 'disponible',
       structure_id: req.structureId || null
     }, { transaction: t });
 
@@ -239,12 +265,23 @@ exports.create = async (req, res) => {
       await film.setStudiosRef(studios, { transaction: t });
     }
 
+    // Exemplaires physiques (1 par defaut, 0 autorise, ou liste detaillee)
+    const exemplairesCrees = await exemplaireService.creerExemplairesInitiaux('film', film, req.body, {
+      userId: req.user?.id,
+      structureId: req.structureId || null,
+      transaction: t
+    });
+
     await t.commit();
 
     // Reload with associations
     const createdFilm = await Film.findByPk(film.id, {
       include: INCLUDE_REFS
     });
+    await exemplaireService.attacherCompteurs('film', [createdFilm]);
+    if (createdFilm && typeof createdFilm.setDataValue === 'function') {
+      createdFilm.setDataValue('exemplaires', exemplairesCrees);
+    }
 
     res.status(201).json(createdFilm);
   } catch (error) {
@@ -277,8 +314,8 @@ exports.update = async (req, res) => {
       ...filmData
     } = req.body;
 
-    // Update film data
-    await film.update(filmData, { transaction: t });
+    // Update film data (le statut est derive des exemplaires : ignore)
+    await film.update(sansClesHorsNotice(filmData), { transaction: t });
 
     // Update associations
     if (genres !== undefined) {

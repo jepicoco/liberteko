@@ -4,6 +4,22 @@
  */
 
 const disqueController = require('../../../backend/controllers/disqueController');
+
+// Mock du service exemplaires (compteurs, doublons, exemplaires initiaux)
+jest.mock('../../../backend/services/exemplaireService', () => ({
+  attacherCompteurs: jest.fn(),
+  trouverNoticeParIdentifiant: jest.fn(),
+  creerExemplairesInitiaux: jest.fn(),
+  resumeDisponibilite: jest.fn()
+}));
+const exemplaireService = require('../../../backend/services/exemplaireService');
+
+beforeEach(() => {
+  exemplaireService.attacherCompteurs.mockImplementation(async (type, rows) => rows);
+  exemplaireService.trouverNoticeParIdentifiant.mockResolvedValue(null);
+  exemplaireService.creerExemplairesInitiaux.mockResolvedValue([]);
+  exemplaireService.resumeDisponibilite.mockResolvedValue({ nb_exemplaires: 0, nb_disponibles: 0 });
+});
 const { Op } = require('sequelize');
 
 // Helper pour creer des mocks req/res/next
@@ -682,11 +698,12 @@ describe('disqueController - updateDisque', () => {
       expect.objectContaining({
         titre: 'Abbey Road (Remastered)',
         annee_sortie: 2009,
-        statut: 'disponible',
         etat: 'excellent'
       }),
       { transaction: expect.anything() }
     );
+    // Le statut de la notice est derive de ses exemplaires : jamais ecrit par l'update
+    expect(mockDisque.update.mock.calls[0][0]).not.toHaveProperty('statut');
 
     expect(DisqueArtiste.destroy).toHaveBeenCalledWith({
       where: { disque_id: 1 },

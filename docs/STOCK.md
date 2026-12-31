@@ -11,7 +11,7 @@ lots BDP.
 | Notion | Description |
 |---|---|
 | **Exemplaire** | Objet physique rattaché à une notice (`exemplaires_jeux`, `exemplaires_livres`, …). Porte un code-barre, un statut, un état, un emplacement, un prix d'achat. |
-| **Statuts en stock** | `disponible`, `emprunte`, `reserve`, `maintenance` : l'exemplaire appartient au fonds. |
+| **Statuts en stock** | `disponible`, `emprunte`, `reserve`, `en_controle`, `maintenance` : l'exemplaire appartient au fonds. |
 | **Statuts hors stock** | `perdu`, `archive`, `sorti` : l'exemplaire ne compte plus dans la valeur du fonds. |
 | **Mouvement** | Ligne du journal `mouvements_stock` décrivant un événement sur un exemplaire : avant / après, motif, source, utilisateur. |
 | **Inventaire** | Session de récolement : on scanne les codes-barres d'un périmètre (collection entière ou un emplacement), le système compare au stock attendu. |
@@ -20,6 +20,74 @@ lots BDP.
 Les constantes partagées sont dans `backend/constants/statuts.js`
 (`EXEMPLAIRE_STATUTS`, `MOUVEMENT_TYPES`, `INVENTAIRE_STATUTS`…) et
 `backend/constants/modules.js` (`ARTICLE_TYPES`, `resolveArticleType`).
+
+## Modèle notice / exemplaires (V0.9.1)
+
+Une **notice** porte les informations communes à toutes les copies (EAN ou
+ISBN, titre, auteurs, éditeur, description…). Un **exemplaire** porte les
+informations physiques d'une copie (code-barres interne, état, statut,
+emplacement, prix et date d'achat, provenance). Toute la circulation
+(emprunt, retour, réservation, contrôle, mise en rayon, inventaire,
+désherbage) travaille sur l'exemplaire.
+
+### Statut de notice dérivé
+
+Le champ `statut` des tables `jeux`, `livres`, `films`, `disques` n'est plus
+saisi : il est **recalculé depuis les exemplaires** par
+`exemplaireService.syncStatutNotice`, déclenché automatiquement par les hooks
+Sequelize des modèles `Exemplaire*` (`backend/models/hooks/exemplaireNoticeSync.js`).
+Priorité : `disponible` > `reserve` > `en_controle` > `emprunte` >
+`maintenance` > `perdu` > `sorti` > `archive` ; une notice sans exemplaire
+est `indisponible`. Les API de liste et de détail exposent en plus
+`nb_exemplaires`, `nb_disponibles`, `nb_empruntes`, `nb_reserves`,
+`nb_en_controle`, `nb_maintenance`.
+
+### Création d'une notice
+
+`POST /api/{jeux,livres,films,disques}` crée la notice **et** ses exemplaires
+dans une même transaction. Champs acceptés en plus des champs de notice :
+
+| Champ | Description |
+|---|---|
+| `nb_exemplaires` | Nombre de copies (défaut 1, 0 = notice seule, max 100) |
+| `codes_barres` | Liste (ou chaîne séparée par `;` / retours à la ligne) de codes-barres ; les manquants sont générés |
+| `etat`, `emplacement_id`, `prix_achat` (ou `valeur_achat`), `date_acquisition`, `provenance_id` | Valeurs par défaut des exemplaires |
+| `exemplaires` | Alternative : liste détaillée `[{ code_barre, etat, emplacement_id, prix_achat, date_acquisition, provenance_id, notes }]` |
+| `forcer_doublon` | Créer malgré une notice existante portant le même identifiant |
+
+Si une notice porte déjà le même EAN / ISBN (jeux et disques : dans la
+structure courante ; livres et films : globalement), la création répond
+**409** `{ code: 'NOTICE_EXISTANTE', article: { id, titre, nb_exemplaires, nb_disponibles… } }`.
+L'interface propose alors d'ajouter les exemplaires à la notice existante via
+`POST /api/stock/:type/articles/:articleId/entree`.
+
+Les imports (CSV jeux : colonne `Quantité` / `Nb exemplaires` ; notices
+livres : un exemplaire par nouvelle notice et par ligne de lot BDP) créent
+également les exemplaires.
+
+### Circulation
+
+- `POST /api/emprunts` accepte `exemplaire_id` ou `code_barre_exemplaire` ;
+  sinon le premier exemplaire disponible est verrouillé (`FOR UPDATE`). L'emprunt
+  renseigne `exemplaire_{jeu,livre,film,disque}_id`.
+- Le retour, le contrôle (`en_controle`), la mise en rayon, les réservations
+  (`reserve`) et leur expiration font évoluer le statut de l'exemplaire ; la
+  notice suit.
+- `GET /api/barcodes/scan/:code` résout d'abord un **code-barres
+  d'exemplaire**, puis un code-barres de notice hérité, puis un EAN / ISBN. La
+  réponse contient `exemplaire` et `disponibilite` ; `statut` reflète
+  l'exemplaire scanné.
+- `GET /api/exemplaires/search-by-ean/:code` : notice locale pour un code
+  (utilisé avant toute recherche externe).
+
+### Migration de rattrapage
+
+`database/migrations/20261231_syncNoticesExemplaires.js` : ajoute
+`en_controle` aux ENUM, crée l'exemplaire n°1 des notices qui n'en ont aucun,
+rattache les emprunts en cours à un exemplaire, réserve un exemplaire par
+réservation prête, recalcule tous les statuts de notice et ajoute un index
+unique `(structure_id, ean)` sur les jeux et les disques s'il n'y a pas de
+doublon (sinon un avertissement liste les EAN à dédoublonner).
 
 ## Types de mouvement
 
@@ -151,6 +219,7 @@ npm run migrate
 
 ```bash
 npm test -- stockService
+npm test -- exemplaireService
 npm test -- inventaireService
 npm test -- lotBDPService
 ```

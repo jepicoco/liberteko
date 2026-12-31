@@ -453,9 +453,11 @@
             <h1 class="fiche-title">${title}</h1>
             <p class="fiche-subtitle">${getSubtitle(item)}</p>
 
-            <span class="fiche-status ${item.statut || 'disponible'}">
-              <i class="bi bi-${item.statut === 'disponible' ? 'check-circle' : 'clock'}"></i>
-              ${item.statut === 'disponible' ? 'Disponible' : 'Actuellement emprunté'}
+            <span class="fiche-status ${(item.nb_exemplaires != null ? item.nb_disponibles > 0 : item.statut === 'disponible') ? 'disponible' : (item.statut || 'emprunte')}">
+              <i class="bi bi-${(item.nb_exemplaires != null ? item.nb_disponibles > 0 : item.statut === 'disponible') ? 'check-circle' : 'clock'}"></i>
+              ${item.nb_exemplaires > 1
+                ? `${item.nb_disponibles || 0} / ${item.nb_exemplaires} exemplaires disponibles`
+                : ((item.nb_exemplaires != null ? item.nb_disponibles > 0 : item.statut === 'disponible') ? 'Disponible' : 'Actuellement emprunté')}
             </span>
 
             <div class="fiche-meta">

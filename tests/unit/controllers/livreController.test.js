@@ -4,6 +4,22 @@
  */
 
 const livreController = require('../../../backend/controllers/livreController');
+
+// Mock du service exemplaires (compteurs, doublons, exemplaires initiaux)
+jest.mock('../../../backend/services/exemplaireService', () => ({
+  attacherCompteurs: jest.fn(),
+  trouverNoticeParIdentifiant: jest.fn(),
+  creerExemplairesInitiaux: jest.fn(),
+  resumeDisponibilite: jest.fn()
+}));
+const exemplaireService = require('../../../backend/services/exemplaireService');
+
+beforeEach(() => {
+  exemplaireService.attacherCompteurs.mockImplementation(async (type, rows) => rows);
+  exemplaireService.trouverNoticeParIdentifiant.mockResolvedValue(null);
+  exemplaireService.creerExemplairesInitiaux.mockResolvedValue([]);
+  exemplaireService.resumeDisponibilite.mockResolvedValue({ nb_exemplaires: 0, nb_disponibles: 0 });
+});
 const { Op } = require('sequelize');
 
 // Helper pour creer des mocks req/res/next
@@ -465,9 +481,16 @@ describe('livreController - createLivre', () => {
     ], { transaction: expect.anything() });
 
     expect(res.status).toHaveBeenCalledWith(201);
+    expect(exemplaireService.creerExemplairesInitiaux).toHaveBeenCalledWith(
+      'livre',
+      mockCreatedLivre,
+      req.body,
+      expect.objectContaining({ transaction: expect.anything() })
+    );
     expect(res.json).toHaveBeenCalledWith({
       message: 'Livre created successfully',
-      livre: mockLivreComplet
+      livre: mockLivreComplet,
+      exemplaires: []
     });
   });
 

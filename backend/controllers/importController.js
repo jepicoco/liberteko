@@ -31,6 +31,37 @@ const path = require('path');
 const csv = require('csv-parser');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
+const exemplaireService = require('../services/exemplaireService');
+
+/**
+ * Extrait (et retire) le nombre d'exemplaires demande d'une ligne transformee.
+ * @returns {number} 1 par defaut
+ */
+function extraireNbExemplaires(jeuData) {
+  const nb = jeuData._nb_exemplaires;
+  delete jeuData._nb_exemplaires;
+  return Number.isFinite(nb) && nb >= 0 ? nb : 1;
+}
+
+/**
+ * Cree les exemplaires physiques d'un jeu importe (une notice nouvellement creee).
+ * Les champs physiques de la ligne (etat, emplacement, prix, date) servent de valeurs par defaut.
+ */
+async function creerExemplairesImport(jeu, jeuData, nbExemplaires, structureId = null) {
+  if (!jeu || nbExemplaires === 0) return [];
+  try {
+    return await exemplaireService.creerExemplairesInitiaux('jeu', jeu, {
+      nb_exemplaires: nbExemplaires,
+      etat: jeuData.etat,
+      emplacement_id: jeu.emplacement_id || jeuData.emplacement_id || null,
+      prix_achat: jeuData.prix_achat,
+      date_acquisition: jeuData.date_acquisition
+    }, { structureId: structureId || jeu.structure_id || null, source: 'import', motif: 'Import CSV' });
+  } catch (error) {
+    logger.error(`Import: creation des exemplaires impossible pour le jeu ${jeu.id}:`, error);
+    return [];
+  }
+}
 
 // Mapping des codes de langue vers noms complets
 const LANGUE_MAPPING = {
@@ -86,6 +117,12 @@ const CSV_TO_JEU_MAPPING = {
   // Identifiants
   'ID': 'id_externe',
   'EAN': 'ean',
+
+  // Exemplaires physiques
+  'Quantité': 'nb_exemplaires',
+  'Quantite': 'nb_exemplaires',
+  'Nb exemplaires': 'nb_exemplaires',
+  'Exemplaires': 'nb_exemplaires',
 
   // Informations de base
   'Titre': 'titre',
@@ -810,6 +847,13 @@ function transformRow(row, mapping) {
         const etat = parseEtat(value);
         if (etat) jeu.etat = etat;
         break;
+
+      // Exemplaires physiques (retire avant Jeu.create par extraireNbExemplaires)
+      case 'nb_exemplaires': {
+        const nb = parseInt(value, 10);
+        if (Number.isFinite(nb) && nb >= 0) jeu._nb_exemplaires = nb;
+        break;
+      }
     }
   });
 
@@ -903,6 +947,7 @@ const importJeux = async (req, res) => {
 
       try {
         const jeuData = transformRow(row, mapping);
+        const nbExemplaires = extraireNbExemplaires(jeuData);
 
         // Verifier que le titre existe
         if (!jeuData.titre) {
@@ -937,11 +982,13 @@ const importJeux = async (req, res) => {
             // Creer quand meme (doublon)
             jeuInstance = await Jeu.create(jeuData);
             results.imported++;
+            await creerExemplairesImport(jeuInstance, jeuData, nbExemplaires, req.structureId);
           }
         } else {
           // Creer le jeu
           jeuInstance = await Jeu.create(jeuData);
           results.imported++;
+          await creerExemplairesImport(jeuInstance, jeuData, nbExemplaires, req.structureId);
         }
 
         // Creer les relations many-to-many avec les referentiels
@@ -999,6 +1046,7 @@ const getAvailableFields = async (req, res) => {
     // Identifiants
     { id: 'id_externe', label: 'ID externe (source)', group: 'Identifiants' },
     { id: 'ean', label: 'Code EAN', group: 'Identifiants' },
+    { id: 'nb_exemplaires', label: 'Nombre d\'exemplaires (defaut 1)', group: 'Identifiants' },
 
     // Informations de base
     { id: 'sous_titre', label: 'Sous-titre', group: 'Informations de base' },
@@ -1243,6 +1291,7 @@ const importJeuxFromLists = async (req, res) => {
 
       try {
         const jeuData = transformRow(group.data, mapping);
+        const nbExemplaires = extraireNbExemplaires(jeuData);
 
         // Verifier que le titre existe
         if (!jeuData.titre) {
@@ -1274,6 +1323,7 @@ const importJeuxFromLists = async (req, res) => {
           // Creer le jeu
           jeuInstance = await Jeu.create(jeuData);
           results.imported++;
+          await creerExemplairesImport(jeuInstance, jeuData, nbExemplaires, req.structureId);
         }
 
         // Creer les relations many-to-many avec les referentiels
@@ -1432,6 +1482,7 @@ const importJeuxFromListsStream = async (req, res) => {
 
       try {
         const jeuData = transformRow(group.data, mapping);
+        const nbExemplaires = extraireNbExemplaires(jeuData);
 
         // Verifier que le titre existe
         if (!jeuData.titre) {
@@ -1476,6 +1527,7 @@ const importJeuxFromListsStream = async (req, res) => {
           // Creer le jeu
           jeuInstance = await Jeu.create(jeuData);
           results.imported++;
+          await creerExemplairesImport(jeuInstance, jeuData, nbExemplaires, req.structureId);
         }
 
         // Creer les relations many-to-many avec les referentiels

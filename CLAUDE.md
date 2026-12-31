@@ -109,6 +109,7 @@ npm run check-triggers        # Diagnostic: check event triggers status
   - `themeService.js` - Site theme CSS variable management
   - `migrationService.js` - Database migration status and execution via API
   - `frequentationService.js` - Visitor counting questionnaires and statistics
+  - `exemplaireService.js` - Notice ↔ exemplaire bridge: derived notice status (`syncStatutNotice`, triggered by hooks in `models/hooks/exemplaireNoticeSync.js`), availability counters, initial exemplaire creation, EAN/ISBN duplicate detection, exemplaire locking for loans/returns/reservations, barcode resolution
   - `stockService.js` - Cross-module stock view: exemplaire listing, statistics, alerts, bulk updates, stock entries, movement journal (`tracer()` used by other controllers)
   - `inventaireService.js` - Physical inventory sessions (barcode scan reconciliation, closing with lost marking)
   - `lotBDPService.js` - BDP loan lots (CRUD, exemplaire attachment, return to BDP with stock exit)
@@ -154,7 +155,7 @@ npm run check-triggers        # Diagnostic: check event triggers status
 
 13. **Reservations**: `/api/reservations` - Article reservation queue management
 
-14. **Stock management** (V0.9, see `docs/STOCK.md`):
+14. **Stock management** (V0.9, see `docs/STOCK.md`). Notice/exemplaire model (V0.9.1): a notice (EAN/ISBN + shared data) has N exemplaires (barcode, state, status); notice `statut` is DERIVED from its exemplaires and must never be written directly. Creating a notice also creates its exemplaires (`nb_exemplaires`, `codes_barres`…); a duplicate EAN/ISBN returns 409 `NOTICE_EXISTANTE`. Loans/returns/reservations/scanner operate on exemplaires (`exemplaire_*_id` on `emprunts`).
     - `/api/stock` - Cross-module exemplaire listing, statistics, alerts, bulk updates, stock entries, movement journal, barcode lookup
     - `/api/inventaires` - Physical inventory sessions (scan reconciliation)
     - `/api/lots-bdp` - BDP loan lots (bibliotheque module)
