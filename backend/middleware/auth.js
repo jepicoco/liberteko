@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { Utilisateur } = require('../models');
 const { safeErrorMessage } = require('../utils/httpError');
+const { ROLES_STAFF } = require('../constants/roles');
 
 /**
  * Middleware to verify JWT token
@@ -33,6 +34,14 @@ const verifyToken = async (req, res, next) => {
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    // Un jeton emis pour le portail usager n'ouvre pas l'API d'administration
+    if (decoded.scope && decoded.scope !== 'staff') {
+      return res.status(403).json({
+        error: 'Forbidden',
+        message: 'Ce jeton ne donne pas acces a l\'administration'
+      });
+    }
+
     // Get user from database
     const user = await Utilisateur.findByPk(decoded.id);
 
@@ -40,6 +49,20 @@ const verifyToken = async (req, res, next) => {
       return res.status(401).json({
         error: 'Invalid token',
         message: 'User not found'
+      });
+    }
+
+    // Seul le personnel accede a l'API d'administration, et seulement avec un compte actif
+    if (!ROLES_STAFF.includes(user.role)) {
+      return res.status(403).json({
+        error: 'Forbidden',
+        message: 'Acces reserve au personnel'
+      });
+    }
+    if (user.statut && user.statut !== 'actif') {
+      return res.status(403).json({
+        error: 'Account inactive',
+        message: `Votre compte est ${user.statut}. Contactez l'administration.`
       });
     }
 

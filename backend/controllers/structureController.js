@@ -192,6 +192,9 @@ exports.create = async (req, res) => {
       section_analytique_id,
       configuration_email_id,
       configuration_sms_id,
+      cotisation_obligatoire,
+      adhesion_organisation_obligatoire,
+      controle_retour_obligatoire,
       parametres_front
     } = req.body;
 
@@ -228,6 +231,9 @@ exports.create = async (req, res) => {
       section_analytique_id,
       configuration_email_id: configuration_email_id || null,
       configuration_sms_id: configuration_sms_id || null,
+      cotisation_obligatoire: cotisation_obligatoire !== undefined ? Boolean(cotisation_obligatoire) : true,
+      adhesion_organisation_obligatoire: adhesion_organisation_obligatoire !== undefined ? Boolean(adhesion_organisation_obligatoire) : false,
+      controle_retour_obligatoire: controle_retour_obligatoire !== undefined ? Boolean(controle_retour_obligatoire) : true,
       actif: true
     }, { transaction });
 
@@ -322,6 +328,11 @@ exports.update = async (req, res) => {
     }
     if ('configuration_sms_id' in updates) {
       fieldsToUpdate.configuration_sms_id = updates.configuration_sms_id || null;
+    }
+
+    // Politiques de pret
+    for (const cle of ['cotisation_obligatoire', 'adhesion_organisation_obligatoire', 'controle_retour_obligatoire']) {
+      if (cle in updates) fieldsToUpdate[cle] = Boolean(updates[cle]);
     }
 
     await structure.update(fieldsToUpdate);

@@ -24,6 +24,20 @@ const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 const stockService = require('../services/stockService');
 const exemplaireService = require('../services/exemplaireService');
+const { EXEMPLAIRE_STATUTS } = require('../constants/statuts');
+
+/**
+ * Refuse l'acces a un exemplaire dont la notice appartient a une autre structure
+ * (administrateur global exempte, pas de contexte = pas de cloisonnement).
+ */
+async function verifierStructureExemplaire(req, module, exemplaire) {
+  if (!req.structureId || req.user?.role === 'administrateur') return null;
+  const article = await ARTICLE_MODELS[module].findByPk(exemplaire[FK_FIELDS[module]], { attributes: ['id', 'structure_id'] });
+  if (article?.structure_id && article.structure_id !== req.structureId) {
+    return { status: 403, body: { error: 'Acces refuse', message: 'Cet exemplaire appartient a une autre structure' } };
+  }
+  return null;
+}
 
 // Mapping module -> model
 const EXEMPLAIRE_MODELS = {
@@ -247,6 +261,8 @@ exports.updateExemplaire = async (req, res) => {
     if (!exemplaire) {
       return res.status(404).json({ error: 'Exemplaire non trouve' });
     }
+    const refus = await verifierStructureExemplaire(req, module, exemplaire);
+    if (refus) return res.status(refus.status).json(refus.body);
 
     // Champs modifiables
     const updateData = {};
@@ -256,7 +272,20 @@ exports.updateExemplaire = async (req, res) => {
     if (req.body.emplacement_id !== undefined) updateData.emplacement_id = req.body.emplacement_id;
     if (req.body.prix_achat !== undefined) updateData.prix_achat = req.body.prix_achat;
     if (req.body.date_acquisition !== undefined) updateData.date_acquisition = req.body.date_acquisition;
-    if (req.body.statut !== undefined) updateData.statut = req.body.statut;
+    // Statut : les statuts de circulation (emprunte, reserve) sont pilotes par les prets et reservations
+    if (req.body.statut !== undefined && req.body.statut !== '' && req.body.statut !== exemplaire.statut) {
+      const nouveau = req.body.statut;
+      if (!EXEMPLAIRE_STATUTS.includes(nouveau)) {
+        return res.status(400).json({ error: 'Statut invalide', message: `Statut inconnu : ${nouveau}` });
+      }
+      if (['emprunte', 'reserve'].includes(nouveau)) {
+        return res.status(400).json({ error: 'Statut gere par la circulation', message: 'Les statuts « emprunté » et « réservé » sont pilotés par les prêts et les réservations' });
+      }
+      if (['emprunte', 'reserve'].includes(exemplaire.statut) && nouveau !== 'perdu') {
+        return res.status(400).json({ error: 'Exemplaire en circulation', message: 'Enregistrez d\'abord le retour (ou annulez la réservation) avant de changer le statut' });
+      }
+      updateData.statut = nouveau;
+    }
 
     const avant = stockService.snapshot(exemplaire);
     await exemplaire.update(updateData);

@@ -26,6 +26,16 @@ module.exports = (sequelize) => {
       type: DataTypes.STRING(255),
       allowNull: true
     },
+    dewey_code: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+      comment: 'Code Dewey (classification decimale)'
+    },
+    source_import: {
+      type: DataTypes.STRING(50),
+      allowNull: true,
+      comment: 'Source: bdp, bnf, savoie_biblio, manuel'
+    },
     tome: {
       type: DataTypes.INTEGER,
       allowNull: true

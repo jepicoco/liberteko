@@ -6,9 +6,10 @@ const express = require('express');
 const router = express.Router();
 const templatesMessagesController = require('../controllers/templatesMessagesController');
 const { verifyToken } = require('../middleware/auth');
+const { isGestionnaire } = require('../middleware/checkRole');
 
-// Toutes les routes nécessitent l'authentification
-router.use(verifyToken);
+// Toutes les routes nï¿½cessitent l'authentification
+router.use(verifyToken, isGestionnaire());
 
 // Routes CRUD
 router.get('/', templatesMessagesController.getAllTemplates);
@@ -18,7 +19,7 @@ router.post('/', templatesMessagesController.createTemplate);
 router.put('/:id', templatesMessagesController.updateTemplate);
 router.delete('/:id', templatesMessagesController.deleteTemplate);
 
-// Routes spécifiques
+// Routes spï¿½cifiques
 router.put('/reorder', templatesMessagesController.reorderTemplates);
 router.patch('/:id/toggle', templatesMessagesController.toggleActif);
 router.post('/:id/preview', templatesMessagesController.previewTemplate);

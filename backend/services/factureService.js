@@ -9,6 +9,15 @@ const CaisseService = require('./caisseService');
 
 class FactureService {
   /**
+   * Date au format JJ/MM/AAAA pour les libellés
+   */
+  static formatPeriode(date) {
+    if (!date) return '?';
+    const d = date instanceof Date ? date : new Date(date);
+    return Number.isNaN(d.getTime()) ? String(date) : d.toLocaleDateString('fr-FR');
+  }
+
+  /**
    * Génère un nouveau numéro de facture
    */
   static async genererNumero(type = 'facture', transaction = null) {
@@ -138,7 +147,7 @@ class FactureService {
       notes: data.notes || null,
       conditions_paiement: data.conditions_paiement || 'Paiement à réception',
       mentions_legales: data.mentions_legales || null,
-      exercice: data.exercice || new Date().getFullYear(),
+      exercice: data.exercice || new Date(data.date_emission || Date.now()).getFullYear(),
       cotisation_id: data.cotisation_id || null,
       cree_par_id: utilisateurCreateurId,
       statut: 'brouillon'
@@ -184,22 +193,22 @@ class FactureService {
       client_ville: utilisateur.ville,
       client_email: utilisateur.email,
       date_emission: cotisation.date_paiement || new Date(),
-      objet: `Cotisation ${cotisation.tarif?.nom || ''}`,
+      objet: `Cotisation ${cotisation.tarif?.libelle || ''}`.trim(),
       cotisation_id: cotisationId
     }, utilisateurCreateurId);
 
     // Ajouter la ligne de cotisation
     await this.ajouterLigne(facture.id, {
-      description: `Cotisation ${cotisation.tarif?.nom || 'Adhésion'} - ${cotisation.saison || ''}`,
+      description: `Cotisation ${cotisation.tarif?.libelle || 'Adhésion'} - du ${this.formatPeriode(cotisation.periode_debut)} au ${this.formatPeriode(cotisation.periode_fin)}`,
       quantite: 1,
       prix_unitaire_ht: cotisation.montant_paye,
       taux_tva: 0, // Cotisations généralement exonérées
-      compte_comptable: '706100',
+      compte_comptable: cotisation.tarif?.code_comptable || '706100',
       cotisation_id: cotisationId
     });
 
-    // Marquer comme payée si la cotisation est déjà payée
-    if (cotisation.statut === 'payee') {
+    // Marquer comme payée si la cotisation est réglée (date de paiement renseignée, non annulée)
+    if (cotisation.date_paiement && cotisation.statut !== 'annulee') {
       const factureComplete = await this.getFactureById(facture.id);
       await factureComplete.emettre();
 

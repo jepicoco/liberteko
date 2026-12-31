@@ -212,6 +212,8 @@ async function ajouterIndexEan(table, index) {
   if (await indexExists(table, index)) return 'deja present';
   const parStructure = await columnExists(table, 'structure_id');
   const groupe = parStructure ? 'structure_id, ean' : 'ean';
+  // Les EAN vides deviennent NULL (sinon l'index unique les considere en doublon)
+  await sequelize.query(`UPDATE \`${table}\` SET ean = NULL WHERE ean = ''`);
   const [dups] = await sequelize.query(`
     SELECT ${groupe}, COUNT(*) AS n FROM \`${table}\`
     WHERE ean IS NOT NULL AND ean <> ''

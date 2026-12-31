@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const reservationController = require('../controllers/reservationController');
 const { verifyToken } = require('../middleware/auth');
-const { isAgent, checkAnyModuleAccess, MODULES } = require('../middleware/checkRole');
+const { isAgent, isBenevole, checkAnyModuleAccess, MODULES } = require('../middleware/checkRole');
 const { structureContext } = require('../middleware/structureContext');
 
 // Pour les reservations, on verifie qu'il a acces a au moins un module
@@ -27,14 +27,14 @@ router.post('/valider-limites', verifyToken, structureContext(), isAgent(), rese
  * @desc    Get reservations for a specific article
  * @access  Private (agent+, structure optionnelle)
  */
-router.get('/article/:type/:itemId', verifyToken, structureContext(), isAgent(), checkAnyModule, reservationController.getReservationsForArticle);
+router.get('/article/:type/:itemId', verifyToken, structureContext(), isBenevole(), checkAnyModule, reservationController.getReservationsForArticle);
 
 /**
  * @route   GET /api/reservations/utilisateur/:utilisateurId
  * @desc    Get all reservations for a user
  * @access  Private (agent+, structure optionnelle)
  */
-router.get('/utilisateur/:utilisateurId', verifyToken, structureContext(), isAgent(), checkAnyModule, reservationController.getReservationsByUtilisateur);
+router.get('/utilisateur/:utilisateurId', verifyToken, structureContext(), isBenevole(), checkAnyModule, reservationController.getReservationsByUtilisateur);
 
 /**
  * @route   GET /api/reservations
@@ -42,14 +42,14 @@ router.get('/utilisateur/:utilisateurId', verifyToken, structureContext(), isAge
  * @access  Private (agent+, structure optionnelle)
  * @query   ?statut=en_attente&utilisateur_id=1&module=ludotheque
  */
-router.get('/', verifyToken, structureContext(), isAgent(), checkAnyModule, reservationController.getAllReservations);
+router.get('/', verifyToken, structureContext(), isBenevole(), checkAnyModule, reservationController.getAllReservations);
 
 /**
  * @route   GET /api/reservations/:id
  * @desc    Get reservation by ID
  * @access  Private (agent+, structure optionnelle)
  */
-router.get('/:id', verifyToken, structureContext(), isAgent(), checkAnyModule, reservationController.getReservationById);
+router.get('/:id', verifyToken, structureContext(), isBenevole(), checkAnyModule, reservationController.getReservationById);
 
 /**
  * @route   POST /api/reservations
@@ -64,7 +64,7 @@ router.post('/', verifyToken, structureContext({ required: true }), isAgent(), r
  * @desc    Convert a ready reservation to a loan
  * @access  Private (agent+, structure requise)
  */
-router.post('/:id/convertir', verifyToken, structureContext({ required: true }), isAgent(), reservationController.convertToEmprunt);
+router.post('/:id/convertir', verifyToken, structureContext({ required: true }), isBenevole(), reservationController.convertToEmprunt);
 
 /**
  * @route   POST /api/reservations/:id/prolonger
@@ -79,7 +79,7 @@ router.post('/:id/prolonger', verifyToken, structureContext({ required: true }),
  * @desc    Mark a reservation as ready for pickup
  * @access  Private (agent+, structure requise)
  */
-router.post('/:id/marquer-prete', verifyToken, structureContext({ required: true }), isAgent(), reservationController.marquerPrete);
+router.post('/:id/marquer-prete', verifyToken, structureContext({ required: true }), isBenevole(), reservationController.marquerPrete);
 
 /**
  * @route   POST /api/reservations/:id/notifier

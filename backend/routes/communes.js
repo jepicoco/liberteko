@@ -24,19 +24,19 @@ const upload = multer({
 });
 
 // GET /api/communes - Recherche communes
-router.get('/', verifyToken, communeController.search);
+router.get('/', verifyToken, checkMinRole('benevole'), communeController.search);
 
 // GET /api/communes/all - Toutes les communes (pour selects)
-router.get('/all', verifyToken, communeController.getAll);
+router.get('/all', verifyToken, checkMinRole('benevole'), communeController.getAll);
 
 // GET /api/communes/stats - Statistiques du referentiel
 router.get('/stats', verifyToken, checkMinRole('gestionnaire'), communeController.getStats);
 
 // GET /api/communes/departement/:departement - Communes d'un departement
-router.get('/departement/:departement', verifyToken, communeController.getByDepartement);
+router.get('/departement/:departement', verifyToken, checkMinRole('benevole'), communeController.getByDepartement);
 
 // GET /api/communes/:id - Detail d'une commune
-router.get('/:id', verifyToken, communeController.getById);
+router.get('/:id', verifyToken, checkMinRole('benevole'), communeController.getById);
 
 // POST /api/communes/import/datagouv - Import data.gouv.fr
 router.post('/import/datagouv', verifyToken, checkRole(['administrateur']), communeController.importFromDataGouv);

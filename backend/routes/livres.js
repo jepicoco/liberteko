@@ -3,7 +3,7 @@ const router = express.Router();
 const livreController = require('../controllers/livreController');
 const livreReferentielsController = require('../controllers/livreReferentielsController');
 const exemplaireController = require('../controllers/exemplaireController');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, optionalAuth } = require('../middleware/auth');
 const { isAgent, checkModuleAccess } = require('../middleware/checkRole');
 const { structureContext } = require('../middleware/structureContext');
 
@@ -51,8 +51,8 @@ router.delete('/referentiels/emplacements/:id', verifyToken, isAgent(), checkBib
 router.patch('/referentiels/emplacements/:id/toggle', verifyToken, isAgent(), checkBiblioAccess, livreReferentielsController.toggleEmplacement);
 
 // Routes CRUD pour les livres (lecture publique, structure optionnelle)
-router.get('/', structureContext(), livreController.getAllLivres);
-router.get('/:id', structureContext(), livreController.getLivreById);
+router.get('/', optionalAuth, structureContext(), livreController.getAllLivres);
+router.get('/:id', optionalAuth, structureContext(), livreController.getLivreById);
 
 // Routes protégées (agent+ avec accès bibliothèque, structure requise pour écriture)
 router.post('/', verifyToken, structureContext({ required: true }), isAgent(), checkBiblioAccess, livreController.createLivre);

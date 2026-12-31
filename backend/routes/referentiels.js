@@ -6,10 +6,13 @@
 const express = require('express');
 const router = express.Router();
 const { verifyToken } = require('../middleware/auth');
+const { isBenevole, isAgent } = require('../middleware/checkRole');
 const ctrl = require('../controllers/referentielsController');
 
 // Toutes les routes nécessitent une authentification
-router.use(verifyToken);
+router.use(verifyToken, isBenevole());
+// Ecritures sur les referentiels : agent minimum
+router.use((req, res, next) => (req.method === 'GET' ? next() : isAgent()(req, res, next)));
 
 // ========================================
 // Statistiques globales

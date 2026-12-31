@@ -535,7 +535,7 @@ class PDFService {
         }
 
         // ===== RÈGLEMENTS =====
-        const reglements = (facture.reglements || []).filter(r => !r.annule);
+        const reglements = (facture.reglements || []).filter(r => r.statut !== 'annule' && !r.annule);
         if (reglements.length > 0) {
           yPos += 10;
           doc.fontSize(10).font('Helvetica-Bold');
@@ -544,7 +544,7 @@ class PDFService {
 
           doc.fontSize(8).font('Helvetica');
           reglements.forEach(reg => {
-            doc.text(`• ${this.formatDate(reg.date_reglement)} - ${this.formatModePaiement(reg.mode_paiement)} - ${this.formatMontant(reg.montant)}`, leftMargin + 10, yPos);
+            doc.text(`• ${this.formatDate(reg.date_reglement)} - ${this.formatModePaiement(reg.mode_paiement_code || reg.mode_paiement)} - ${this.formatMontant(reg.montant)}`, leftMargin + 10, yPos);
             if (reg.reference) {
               doc.text(`  (Réf: ${reg.reference})`, leftMargin + 300, yPos);
             }

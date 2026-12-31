@@ -2,6 +2,7 @@ const { Cotisation, Utilisateur, TarifCotisation, CodeReduction, ModePaiement, P
 const { Op } = require('sequelize');
 const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
+const comptabiliteService = require('../services/comptabiliteService');
 const pdfService = require('../services/pdfService');
 const charteValidationService = require('../services/charteValidationService');
 const logger = require('../utils/logger');
@@ -17,8 +18,10 @@ exports.getAllCotisations = async (req, res) => {
 
     const where = {};
 
-    // Filtrer par structure
-    if (structure_id) {
+    // Filtrer par structure : le contexte de la requete (X-Structure-Id valide) prime sur le parametre
+    if (req.structureId) {
+      where.structure_id = req.structureId;
+    } else if (structure_id) {
       where.structure_id = parseInt(structure_id);
     }
 
@@ -274,8 +277,8 @@ exports.createCotisation = async (req, res) => {
       }
     }
 
-    // Determiner la structure (explicite, ou celle du tarif, ou null)
-    const cotisationStructureId = structure_id || tarif.structure_id || null;
+    // Determiner la structure : contexte de la requete, sinon explicite, sinon celle du tarif
+    const cotisationStructureId = req.structureId || structure_id || tarif.structure_id || null;
 
     // Créer la cotisation
     const cotisation = await Cotisation.create({
@@ -304,6 +307,13 @@ exports.createCotisation = async (req, res) => {
       date_fin_adhesion: dateFin,
       statut: 'actif'
     });
+
+    // Écritures comptables (encaissement / produit) pour l'export EBP-FEC : non bloquant
+    try {
+      await comptabiliteService.genererEcrituresCotisation(cotisation);
+    } catch (comptaError) {
+      logger.warn(`Écritures comptables non générées pour la cotisation ${cotisation.id}: ${comptaError.message}`);
+    }
 
     // Déclencher l'événement de création de cotisation
     try {

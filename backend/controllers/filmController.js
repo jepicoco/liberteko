@@ -24,7 +24,7 @@ const { clampLimit } = require('../utils/pagination');
 const { createReferentielCrud } = require('../utils/referentielCrud');
 
 // Cles du payload qui concernent les exemplaires (ou le pilotage), pas la notice Film
-const CLES_HORS_NOTICE = ['exemplaires', 'nb_exemplaires', 'codes_barres', 'code_barre_exemplaire', 'provenance_id', 'forcer_doublon', 'statut'];
+const CLES_HORS_NOTICE = ['exemplaires', 'nb_exemplaires', 'codes_barres', 'code_barre_exemplaire', 'provenance_id', 'forcer_doublon', 'statut', 'structure_id', 'id'];
 function sansClesHorsNotice(data) {
   const copie = { ...data };
   for (const cle of CLES_HORS_NOTICE) delete copie[cle];

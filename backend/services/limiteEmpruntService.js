@@ -10,7 +10,7 @@
  */
 
 const {
-  Emprunt, ParametresFront, LimiteEmpruntGenre,
+  Emprunt, ParametresFront, ParametresFrontStructure, LimiteEmpruntGenre,
   Jeu, Livre, Film, Disque,
   GenreLitteraire, GenreFilm, GenreMusical, Categorie
 } = require('../models');
@@ -204,6 +204,27 @@ function getGenresFromItem(item, module) {
  *   errors: Array<{type: string, message: string, current: number, limit: number}>
  * }>}
  */
+/**
+ * Parametres de limites : ceux de la structure (ParametresFrontStructure) s'ils existent, sinon globaux.
+ */
+async function chargerParametresLimites(structureId) {
+  if (structureId && ParametresFrontStructure) {
+    try {
+      const specifiques = await ParametresFrontStructure.findOne({ where: { structure_id: structureId } });
+      if (specifiques) return specifiques;
+    } catch (error) {
+      // Repli sur les parametres globaux
+    }
+  }
+  return ParametresFront.getParametres();
+}
+
+/** Limites par genre : celles de la structure et les limites globales (structure_id NULL) */
+function filtreStructure(structureId) {
+  if (!structureId) return {};
+  return { [Op.or]: [{ structure_id: structureId }, { structure_id: null }] };
+}
+
 async function validateEmpruntLimits(utilisateurId, module, itemId, options = {}) {
   const result = {
     allowed: true,
@@ -217,8 +238,8 @@ async function validateEmpruntLimits(utilisateurId, module, itemId, options = {}
     return result; // Module inconnu, pas de validation
   }
 
-  // Charger les paramètres
-  const params = await ParametresFront.getParametres();
+  // Charger les paramètres (ceux de la structure si disponibles, sinon globaux)
+  const params = await chargerParametresLimites(options.structureId);
 
   // Récupérer les paramètres de limite pour ce module
   const limiteGenerale = params[`limite_emprunt_${module}`] || 5;
@@ -291,7 +312,8 @@ async function validateEmpruntLimits(utilisateurId, module, itemId, options = {}
     where: {
       module,
       actif: true,
-      genre_id: { [Op.in]: genres.map(g => g.id) }
+      genre_id: { [Op.in]: genres.map(g => g.id) },
+      ...filtreStructure(options.structureId)
     }
   });
 
@@ -333,11 +355,11 @@ async function validateEmpruntLimits(utilisateurId, module, itemId, options = {}
  *   genres: Array<{genreId: number, genreNom: string, current: number, limit: number}>
  * }>}
  */
-async function getLimitsSummary(utilisateurId, module) {
+async function getLimitsSummary(utilisateurId, module, structureId = null) {
   const config = MODULE_CONFIG[module];
   if (!config) return null;
 
-  const params = await ParametresFront.getParametres();
+  const params = await chargerParametresLimites(structureId);
 
   const limiteGenerale = params[`limite_emprunt_${module}`] || 5;
   const limiteNouveaute = params[`limite_emprunt_nouveaute_${module}`] || 1;
@@ -347,7 +369,7 @@ async function getLimitsSummary(utilisateurId, module) {
 
   // Récupérer toutes les limites par genre pour ce module
   const limitesGenre = await LimiteEmpruntGenre.findAll({
-    where: { module, actif: true }
+    where: { module, actif: true, ...filtreStructure(structureId) }
   });
 
   const genres = [];

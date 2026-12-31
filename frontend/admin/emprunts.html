@@ -646,12 +646,13 @@
           return;
         }
 
-        resultsDiv.innerHTML = usagers.map(u => `
-          <div class="search-result-item" onclick='selectUsager("${moduleCode}", ${JSON.stringify(u).replace(/'/g, "&#39;")})'>
+        usagerSearchCache[moduleCode] = usagers;
+        resultsDiv.innerHTML = usagers.map((u, i) => `
+          <div class="search-result-item" onclick="selectUsagerIdx('${moduleCode}', ${i})">
             <span class="type-badge adherent"><i class="bi bi-person"></i></span>
             <div>
-              <strong>${u.prenom} ${u.nom}</strong>
-              <small class="d-block text-muted">${u.code_barre || u.email}</small>
+              <strong>${escapeHtml(u.prenom)} ${escapeHtml(u.nom)}</strong>
+              <small class="d-block text-muted">${escapeHtml(u.code_barre || u.email)}</small>
             </div>
             <span class="badge bg-${u.statut === 'actif' ? 'success' : 'secondary'} ms-auto">${u.statut}</span>
           </div>
@@ -659,6 +660,18 @@
       } catch (error) {
         resultsDiv.innerHTML = '<div class="p-3 text-center text-danger">Erreur de recherche</div>';
       }
+    }
+
+    // Caches des resultats de recherche : les attributs onclick ne portent qu'un index
+    const usagerSearchCache = {};
+    const articleSearchCache = {};
+    function selectUsagerIdx(moduleCode, index) {
+      const usager = (usagerSearchCache[moduleCode] || [])[index];
+      if (usager) selectUsager(moduleCode, usager);
+    }
+    function selectArticleIdx(moduleCode, index) {
+      const article = (articleSearchCache[moduleCode] || [])[index];
+      if (article) selectArticle(moduleCode, article);
     }
 
     async function selectUsager(moduleCode, usager) {
@@ -890,7 +903,8 @@
           return;
         }
 
-        resultsDiv.innerHTML = results.slice(0, 15).map(article => {
+        articleSearchCache[moduleCode] = results.slice(0, 15);
+        resultsDiv.innerHTML = articleSearchCache[moduleCode].map((article, i) => {
           const statutClass = article.nb_exemplaires != null
             ? (article.nb_disponibles > 0 ? 'success' : 'warning')
             : (article.statut === 'disponible' ? 'success' : article.statut === 'emprunte' ? 'warning' : 'secondary');
@@ -898,11 +912,11 @@
             ? `${article.nb_disponibles || 0}/${article.nb_exemplaires} dispo`
             : article.statut;
           return `
-            <div class="search-result-item" onclick='selectArticle("${moduleCode}", ${JSON.stringify(article).replace(/'/g, "&#39;")})'>
+            <div class="search-result-item" onclick="selectArticleIdx('${moduleCode}', ${i})">
               <span class="type-badge ${article._type}"><i class="bi ${article._icon}"></i></span>
               <div style="flex:1;">
-                <strong>${article.titre || article.nom}</strong>
-                <small class="d-block text-muted">${article.code_barre || ''} ${config.searchAll ? '- ' + article._label : ''}</small>
+                <strong>${escapeHtml(article.titre || article.nom)}</strong>
+                <small class="d-block text-muted">${escapeHtml(article.code_barre || '')} ${config.searchAll ? '- ' + escapeHtml(article._label) : ''}</small>
               </div>
               <span class="badge bg-${statutClass}">${dispoLabel}</span>
             </div>

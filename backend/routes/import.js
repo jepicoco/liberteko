@@ -8,6 +8,8 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { verifyToken } = require('../middleware/auth');
+const { isGestionnaire } = require('../middleware/checkRole');
+const { structureContext } = require('../middleware/structureContext');
 const importController = require('../controllers/importController');
 
 // Configuration multer pour l'upload de fichiers
@@ -80,11 +82,13 @@ const handleMulterError = (err, req, res, next) => {
 
 // Routes
 // GET /api/import/jeux/fields - Liste des champs disponibles
-router.get('/jeux/fields', verifyToken, importController.getAvailableFields);
+router.get('/jeux/fields', verifyToken, isGestionnaire(), importController.getAvailableFields);
 
 // POST /api/import/jeux/preview - Preview d'un import
 router.post('/jeux/preview',
   verifyToken,
+  structureContext(),
+  isGestionnaire(),
   upload.single('file'),
   handleMulterError,
   importController.previewImport
@@ -93,6 +97,8 @@ router.post('/jeux/preview',
 // POST /api/import/jeux - Import effectif
 router.post('/jeux',
   verifyToken,
+  structureContext(),
+  isGestionnaire(),
   upload.single('file'),
   handleMulterError,
   importController.importJeux
@@ -103,6 +109,8 @@ router.post('/jeux',
 // POST /api/import/jeux-listes/preview - Preview d'un import par listes
 router.post('/jeux-listes/preview',
   verifyToken,
+  structureContext(),
+  isGestionnaire(),
   upload.single('file'),
   handleMulterError,
   importController.previewListImport
@@ -111,6 +119,8 @@ router.post('/jeux-listes/preview',
 // POST /api/import/jeux-listes - Import effectif par listes
 router.post('/jeux-listes',
   verifyToken,
+  structureContext(),
+  isGestionnaire(),
   upload.single('file'),
   handleMulterError,
   importController.importJeuxFromLists
@@ -119,6 +129,8 @@ router.post('/jeux-listes',
 // POST /api/import/jeux-listes/stream - Import par listes avec progression SSE
 router.post('/jeux-listes/stream',
   verifyToken,
+  structureContext(),
+  isGestionnaire(),
   upload.single('file'),
   handleMulterError,
   importController.importJeuxFromListsStream

@@ -10,6 +10,7 @@ const eventTriggerService = require('../services/eventTriggerService');
 const exemplaireService = require('../services/exemplaireService');
 const { Utilisateur, Reservation, Emprunt, Jeu, Livre, Film, Disque, Structure, ParametresFront, sequelize } = require('../models');
 const { withTransaction } = require('../utils/transaction');
+const { Op } = require('sequelize');
 const logger = require('../utils/logger');
 const { safeErrorMessage } = require('../utils/httpError');
 
@@ -221,6 +222,20 @@ const overrideReservation = async (req, res) => {
       `\n[${new Date().toISOString()}] Annulee par outrepassement scanner`;
     await reservation.save();
 
+    // Liberer l'exemplaire mis de cote s'il ne reste aucune reservation active sur la notice
+    try {
+      const typeBrut = reservation.getItemType();
+      const type = typeBrut === 'cd' ? 'disque' : typeBrut;
+      const itemId = reservation.getItemId();
+      if (type && itemId) {
+        const fk = type === 'disque' ? 'cd_id' : `${type}_id`;
+        const restantes = await Reservation.count({ where: { [fk]: itemId, statut: { [Op.in]: ['en_attente', 'prete'] } } });
+        if (restantes === 0) await exemplaireService.libererExemplaireReserve(type, itemId);
+      }
+    } catch (libError) {
+      logger.warn('[Scanner] Exemplaire reserve non libere apres outrepassement:', libError.message);
+    }
+
     // Notifier l'usager si demande
     if (notify_user && reservation.utilisateur) {
       try {
@@ -323,7 +338,7 @@ const createEmpruntWithValidation = async (req, res) => {
     //    (exemplaire scanne, sinon premier disponible ; exemplaire reserve accepte si reserve pour cet usager)
     const foreignKey = `${article_type}_id`;
     const exemplaireFk = `exemplaire_${article_type}_id`;
-    const statutsAcceptes = validation.reservation?.isCurrentUser ? ['disponible', 'reserve'] : ['disponible'];
+    const statutsAcceptes = validation.reservation?.isCurrentUser ? ['reserve', 'disponible'] : ['disponible'];
     let emprunt;
     try {
       emprunt = await withTransaction(sequelize, async (transaction) => {

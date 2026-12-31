@@ -309,7 +309,7 @@ const MENU_ITEMS = [
         label: 'Desherbage',
         icon: 'trash3',
         href: 'desherbage.html',
-        minRole: 'benevole'  // Accessible aux benevoles et au-dessus
+        minRole: 'gestionnaire'  // Les sorties de fonds sont reservees aux gestionnaires (API)
     },
     {
         id: 'fonds-propres',

@@ -65,6 +65,22 @@ Les imports (CSV jeux : colonne `Quantité` / `Nb exemplaires` ; notices
 livres : un exemplaire par nouvelle notice et par ligne de lot BDP) créent
 également les exemplaires.
 
+### Codes-barres internes générés
+
+Un exemplaire créé sans code-barres (création de notice, entrée en stock,
+import) reçoit un code interne généré par
+`exemplaireService.genererCodeExemplaire` : préfixe du module sur trois
+lettres (`JEU`, `LIV`, `FIL`, `DIS`), identifiant de la notice sur six
+chiffres, numéro d'exemplaire sur deux chiffres. Exemple : `JEU00012301` pour
+le premier exemplaire de la notice jeu n° 123. L'unicité est vérifiée dans la
+table des exemplaires et dans celle des notices (codes hérités) ; en cas de
+collision le numéro est incrémenté. Le code peut être remplacé ensuite par
+une étiquette imprimée depuis la fiche exemplaire.
+
+Un EAN vide est enregistré à `NULL` (jamais `''`), ce qui permet l'index
+unique `(structure_id, ean)` ; une violation de cet index répond **409**
+`NOTICE_EXISTANTE` comme la détection applicative.
+
 ### Circulation
 
 - `POST /api/emprunts` accepte `exemplaire_id` ou `code_barre_exemplaire` ;
@@ -79,6 +95,22 @@ livres : un exemplaire par nouvelle notice et par ligne de lot BDP) créent
   l'exemplaire scanné.
 - `GET /api/exemplaires/search-by-ean/:code` : notice locale pour un code
   (utilisé avant toute recherche externe).
+
+### Règles de modification d'un exemplaire
+
+`PATCH /api/exemplaires/:type/:id` (fiche exemplaire, page stock) :
+
+- `emprunte` et `reserve` ne se saisissent jamais à la main : ils sont posés
+  par la circulation (prêts, réservations, scanner). La demande répond 400.
+- Un exemplaire `emprunte` ou `reserve` ne peut passer qu'à `perdu` ; tout
+  autre changement attend le retour ou l'annulation de la réservation.
+- `en_controle`, `maintenance`, `disponible`, `perdu`, `archive` sont libres.
+  Le formulaire d'administration affiche `emprunte`, `reserve` et `sorti`
+  grisés à titre d'information.
+- Un exemplaire d'une autre structure que celle sélectionnée (`X-Structure-Id`)
+  répond 403, sauf pour un administrateur.
+- Le désherbage refuse les exemplaires `emprunte` ou `reserve` ; la sortie et
+  la réintégration sont exécutées dans une transaction avec le lot.
 
 ### Migration de rattrapage
 

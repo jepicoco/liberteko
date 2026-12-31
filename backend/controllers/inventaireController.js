@@ -12,7 +12,7 @@ function userId(req) {
 /** GET /api/inventaires */
 exports.getSessions = async (req, res) => {
   try {
-    const data = await inventaireService.listerSessions({ ...req.query, structure_id: req.structureId || req.query.structure_id || null });
+    const data = await inventaireService.listerSessions({ ...req.query, structure_id: req.structureId || (req.user?.role === 'administrateur' ? req.query.structure_id : null) || null });
     res.json(data);
   } catch (error) {
     sendError(res, error, 'Erreur lors du chargement des inventaires');
@@ -22,7 +22,7 @@ exports.getSessions = async (req, res) => {
 /** POST /api/inventaires */
 exports.createSession = async (req, res) => {
   try {
-    const session = await inventaireService.creerSession({ ...req.body, structure_id: req.structureId || req.body.structure_id || null }, userId(req));
+    const session = await inventaireService.creerSession({ ...req.body, structure_id: req.structureId || (req.user?.role === 'administrateur' ? req.body.structure_id : null) || null }, userId(req));
     res.status(201).json({ message: `Inventaire ${session.numero} ouvert`, session });
   } catch (error) {
     sendError(res, error, 'Erreur lors de la création de l\'inventaire');

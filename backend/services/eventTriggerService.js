@@ -16,6 +16,25 @@ class EventTriggerService {
    * @param {Object} options - Options supplémentaires
    * @returns {Promise<Object>} - Résultat de l'envoi
    */
+  /**
+   * Alias de triggerEvent : accepte { utilisateur } ou { adherent } et renseigne
+   * email / telephone / prenom / nom pour les templates et le destinataire.
+   */
+  async trigger(eventCode, data = {}, options = {}) {
+    const personne = data.adherent || data.utilisateur || null;
+    const plain = personne && typeof personne.toJSON === 'function' ? personne.toJSON() : personne;
+    const normalise = {
+      ...data,
+      adherent: plain || data.adherent,
+      utilisateur: plain || data.utilisateur,
+      email: data.email || plain?.email,
+      telephone: data.telephone || plain?.telephone,
+      prenom: data.prenom || plain?.prenom,
+      nom: data.nom || plain?.nom
+    };
+    return this.triggerEvent(eventCode, normalise, options);
+  }
+
   async triggerEvent(eventCode, data, options = {}) {
     try {
       // Récupérer le trigger par code

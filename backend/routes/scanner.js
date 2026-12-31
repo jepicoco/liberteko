@@ -7,10 +7,13 @@
 const express = require('express');
 const router = express.Router();
 const { verifyToken } = require('../middleware/auth');
+const { isBenevole, isAgent } = require('../middleware/checkRole');
+const { structureContext } = require('../middleware/structureContext');
 const scannerController = require('../controllers/scannerController');
 
 // Toutes les routes scanner necessitent une authentification
-router.use(verifyToken);
+// Scanner : personnel uniquement (benevole minimum), contexte de structure si fourni
+router.use(verifyToken, structureContext(), isBenevole());
 
 /**
  * POST /api/scanner/validate-loan
@@ -62,7 +65,7 @@ router.post('/send-reminder', scannerController.sendReminder);
  *
  * Outrepasse une reservation et l'annule pour permettre l'emprunt
  */
-router.post('/override-reservation', scannerController.overrideReservation);
+router.post('/override-reservation', isAgent(), scannerController.overrideReservation);
 
 /**
  * POST /api/scanner/create-emprunt-with-validation

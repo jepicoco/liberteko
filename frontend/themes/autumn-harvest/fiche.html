@@ -231,10 +231,13 @@
     const collection = params.get('collection');
     const id = params.get('id');
 
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+
     async function loadFiche() {
       if (!collection || !id) { showError(); return; }
       try {
-        const resp = await fetch(`/api/public/${collection}/${id}`);
+        const resp = await fetch(`/api/public/catalogue/${({ jeux: 'jeu', livres: 'livre', films: 'film', disques: 'disque' })[collection] || collection}/${id}`);
         if (!resp.ok) { showError(); return; }
         const item = await resp.json();
         renderFiche(item);
@@ -250,7 +253,7 @@
     }
 
     function renderFiche(item) {
-      const title = item.nom || item.titre;
+      const title = esc(item.nom || item.titre);
       document.getElementById('site-title').textContent = `${title} - Liberteko`;
       document.getElementById('breadcrumb-title').textContent = title;
 
@@ -259,7 +262,7 @@
         <div class="fiche-header">
           <div class="fiche-image ${collection}">
             ${item.image_url
-              ? `<img src="${item.image_url}" alt="${title}">`
+              ? `<img src="${esc(item.image_url)}" alt="${title}">`
               : `<i class="bi bi-${getIcon(collection)} placeholder-icon"></i>`
             }
           </div>
@@ -291,7 +294,7 @@
             <button class="tab-btn" data-tab="details">Details</button>
           </div>
           <div class="tab-content active" id="tab-description">
-            <p class="description-text">${item.description || 'Aucune description disponible.'}</p>
+            <p class="description-text">${esc(item.description) || 'Aucune description disponible.'}</p>
           </div>
           <div class="tab-content" id="tab-details">
             <div class="details-grid">${getDetailItems(item)}</div>

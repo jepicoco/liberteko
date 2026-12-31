@@ -41,9 +41,9 @@ const getAll = async (req, res) => {
         {
           model: ReglementFacture,
           as: 'reglements',
-          where: { annule: false },
+          where: { statut: 'valide' },
           required: false,
-          attributes: ['id', 'date_reglement', 'montant', 'mode_paiement', 'reference']
+          attributes: ['id', 'date_reglement', 'montant', 'mode_paiement_code', 'reference']
         }
       ],
       order: [['date_emission', 'DESC']],
@@ -160,7 +160,7 @@ const getById = async (req, res) => {
         {
           model: ReglementFacture,
           as: 'reglements',
-          where: { annule: false },
+          where: { statut: 'valide' },
           required: false,
           order: [['date_reglement', 'DESC']]
         },
@@ -209,7 +209,7 @@ const getPdf = async (req, res) => {
       },
       include: [
         { model: LigneFacture, as: 'lignes', order: [['ordre', 'ASC']] },
-        { model: ReglementFacture, as: 'reglements', where: { annule: false }, required: false },
+        { model: ReglementFacture, as: 'reglements', where: { statut: 'valide' }, required: false },
         { model: Facture, as: 'factureOrigine', attributes: ['id', 'numero'] }
       ]
     });
@@ -264,7 +264,7 @@ const getReglements = async (req, res) => {
         {
           model: ReglementFacture,
           as: 'reglements',
-          where: { annule: false },
+          where: { statut: 'valide' },
           required: true
         }
       ]
@@ -281,7 +281,7 @@ const getReglements = async (req, res) => {
           type_document: f.type_document,
           date_reglement: r.date_reglement,
           montant: r.montant,
-          mode_paiement: r.mode_paiement,
+          mode_paiement: r.mode_paiement_code,
           reference: r.reference
         });
       });

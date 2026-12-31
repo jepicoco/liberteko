@@ -10,6 +10,7 @@ const path = require('path');
 const fs = require('fs');
 const { verifyToken } = require('../middleware/auth');
 const { checkRole } = require('../middleware/checkRole');
+const { structureContext } = require('../middleware/structureContext');
 const livreImportController = require('../controllers/livreImportController');
 
 // Configuration multer pour l'upload de fichiers ISO 2709
@@ -87,6 +88,7 @@ const checkAuthorized = checkRole(['gestionnaire', 'administrateur']);
 // POST /api/import/livres/iso - Upload et parse un fichier ISO 2709
 router.post('/iso',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   upload.single('file'),
   handleMulterError,
@@ -96,6 +98,7 @@ router.post('/iso',
 // GET /api/import/livres/preview/:sessionId - Apercu d'une session d'import
 router.get('/preview/:sessionId',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.previewImport
 );
@@ -103,6 +106,7 @@ router.get('/preview/:sessionId',
 // POST /api/import/livres/resolve/:sessionId - Resoudre les conflits
 router.post('/resolve/:sessionId',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.resolveConflicts
 );
@@ -110,6 +114,7 @@ router.post('/resolve/:sessionId',
 // POST /api/import/livres/confirm/:sessionId - Confirmer et executer l'import (SSE)
 router.post('/confirm/:sessionId',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.confirmImport
 );
@@ -117,6 +122,7 @@ router.post('/confirm/:sessionId',
 // GET /api/import/livres/history - Historique des imports
 router.get('/history',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.getImportHistory
 );
@@ -124,6 +130,7 @@ router.get('/history',
 // DELETE /api/import/livres/cancel/:sessionId - Annuler une session
 router.delete('/cancel/:sessionId',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.cancelImport
 );
@@ -133,6 +140,7 @@ router.delete('/cancel/:sessionId',
 // GET /api/import/livres/lots - Liste des lots BDP
 router.get('/lots',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.getLotsBDP
 );
@@ -140,6 +148,7 @@ router.get('/lots',
 // GET /api/import/livres/lots/stats - Statistiques des lots BDP
 router.get('/lots/stats',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.getLotsBDPStats
 );
@@ -147,6 +156,7 @@ router.get('/lots/stats',
 // POST /api/import/livres/lots/:lotId/retour - Marquer un lot comme retourne
 router.post('/lots/:lotId/retour',
   verifyToken,
+  structureContext(),
   checkAuthorized,
   livreImportController.marquerLotRetourne
 );

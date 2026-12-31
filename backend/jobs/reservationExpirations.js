@@ -59,7 +59,7 @@ class ReservationExpirationsJob {
                               reservation.livre_id ? 'livre' :
                               reservation.film_id ? 'film' : 'disque';
           const article = reservation[articleType];
-          const itemIdField = `${articleType}_id`;
+          const itemIdField = articleType === 'disque' ? 'cd_id' : `${articleType}_id`;
           const itemId = reservation[itemIdField];
 
           // Marquer la reservation comme expiree

@@ -516,9 +516,9 @@ const cancelReservation = async (req, res) => {
 
     // Si plus de reservations, liberer l'exemplaire mis de cote (ou la notice historique)
     const item = reservation[config.as];
-    if (item && item.statut === 'reserve' && remainingReservations === 0) {
+    if (remainingReservations === 0) {
       const libere = await exemplaireService.libererExemplaireReserve(itemType, itemId, { transaction });
-      if (!libere) {
+      if (!libere && item && item.statut === 'reserve') {
         item.statut = 'disponible';
         await item.save({ transaction });
       }

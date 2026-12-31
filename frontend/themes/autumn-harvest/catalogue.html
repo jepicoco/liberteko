@@ -385,6 +385,9 @@
       loadItems();
     });
 
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+
     async function loadItems() {
       try {
         const params = new URLSearchParams();
@@ -393,35 +396,14 @@
         params.append('page', currentPage);
         params.append('limit', itemsPerPage);
 
-        let allItems = [];
+        const typeMap = { jeux: 'jeu', livres: 'livre', films: 'film', disques: 'disque' };
+        if (currentCollection !== 'all' && typeMap[currentCollection]) params.append('type', typeMap[currentCollection]);
 
-        if (currentCollection === 'all' || currentCollection === 'jeux') {
-          const resp = await fetch(`/api/public/jeux?${params}`);
-          if (resp.ok) {
-            const data = await resp.json();
-            allItems = allItems.concat((data.items || data).map(i => ({ ...i, collection: 'jeux' })));
-          }
-        }
-        if (currentCollection === 'all' || currentCollection === 'livres') {
-          const resp = await fetch(`/api/public/livres?${params}`);
-          if (resp.ok) {
-            const data = await resp.json();
-            allItems = allItems.concat((data.items || data).map(i => ({ ...i, collection: 'livres' })));
-          }
-        }
-        if (currentCollection === 'all' || currentCollection === 'films') {
-          const resp = await fetch(`/api/public/films?${params}`);
-          if (resp.ok) {
-            const data = await resp.json();
-            allItems = allItems.concat((data.items || data).map(i => ({ ...i, collection: 'films' })));
-          }
-        }
-        if (currentCollection === 'all' || currentCollection === 'disques') {
-          const resp = await fetch(`/api/public/disques?${params}`);
-          if (resp.ok) {
-            const data = await resp.json();
-            allItems = allItems.concat((data.items || data).map(i => ({ ...i, collection: 'disques' })));
-          }
+        let allItems = [];
+        const resp = await fetch(`/api/public/catalogue?${params}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          allItems = (data.items || []).map(i => ({ ...i, collection: `${i.type}s`, nom: i.nom || i.titre }));
         }
 
         items = allItems;
@@ -447,7 +429,7 @@
         <a href="/fiche.html?collection=${item.collection}&id=${item.id}" class="item-card">
           <div class="item-image">
             ${item.image_url
-              ? `<img src="${item.image_url}" alt="${item.nom || item.titre}">`
+              ? `<img src="${esc(item.image_url)}" alt="${esc(item.nom || item.titre)}">`
               : `<i class="bi bi-${getIcon(item.collection)} placeholder-icon"></i>`
             }
             <span class="item-badge ${item.statut === 'disponible' ? 'badge-disponible' : 'badge-emprunte'}">
@@ -456,7 +438,7 @@
           </div>
           <div class="item-content">
             <div class="item-collection">${getCollectionLabel(item.collection)}</div>
-            <h3 class="item-title">${item.nom || item.titre}</h3>
+            <h3 class="item-title">${esc(item.nom || item.titre)}</h3>
             <p class="item-meta">${getMetaInfo(item)}</p>
           </div>
         </a>
@@ -466,13 +448,13 @@
         <a href="/fiche.html?collection=${item.collection}&id=${item.id}" class="list-item">
           <div class="item-image">
             ${item.image_url
-              ? `<img src="${item.image_url}" alt="${item.nom || item.titre}">`
+              ? `<img src="${esc(item.image_url)}" alt="${esc(item.nom || item.titre)}">`
               : `<i class="bi bi-${getIcon(item.collection)} placeholder-icon"></i>`
             }
           </div>
           <div class="item-content">
             <div class="item-collection">${getCollectionLabel(item.collection)}</div>
-            <h3 class="item-title">${item.nom || item.titre}</h3>
+            <h3 class="item-title">${esc(item.nom || item.titre)}</h3>
             <p class="item-meta">${getMetaInfo(item)}</p>
             <span class="item-badge ${item.statut === 'disponible' ? 'badge-disponible' : 'badge-emprunte'}">
               ${item.statut === 'disponible' ? 'Disponible' : 'Emprunte'}

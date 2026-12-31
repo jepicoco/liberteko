@@ -68,7 +68,7 @@ module.exports = (sequelize) => {
         ]
       },
       order: [
-        [sequelize.literal(`CASE WHEN nom LIKE '${query}%' THEN 0 ELSE 1 END`), 'ASC'],
+        [sequelize.literal(`CASE WHEN nom LIKE ${sequelize.escape(query + '%')} THEN 0 ELSE 1 END`), 'ASC'],
         ['population', 'DESC'],
         ['nom', 'ASC']
       ],
@@ -79,7 +79,7 @@ module.exports = (sequelize) => {
   // Methode pour importer depuis data.gouv.fr
   Commune.importFromDataGouv = async function(departements = null) {
     const fetch = require('node-fetch');
-    let url = 'https://geo.api.gouv.fr/communes?fields=nom,code,codesPostaux,population,departement,region';
+    const url = 'https://geo.api.gouv.fr/communes?fields=nom,code,codesPostaux,population,departement,region';
 
     if (departements && departements.length > 0) {
       // Importer uniquement certains departements

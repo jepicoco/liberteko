@@ -245,6 +245,13 @@ const createDisque = async (req, res) => {
     res.status(201).json(fullDisque);
   } catch (error) {
     logger.error('Create disque error:', error);
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({
+        error: 'Doublon',
+        code: 'NOTICE_EXISTANTE',
+        message: 'Un disque avec le même EAN existe déjà dans cette structure'
+      });
+    }
     res.status(500).json({
       error: 'Server error',
       message: safeErrorMessage(error)

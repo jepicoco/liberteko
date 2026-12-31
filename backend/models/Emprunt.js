@@ -57,6 +57,11 @@ module.exports = (sequelize) => {
       onUpdate: 'CASCADE',
       onDelete: 'RESTRICT'
     },
+    structure_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      comment: 'Structure dans laquelle le pret a ete enregistre (colonne ajoutee par 20241218_addStructures)'
+    },
     // Champs pour lier aux exemplaires (systeme multi-exemplaires)
     exemplaire_jeu_id: {
       type: DataTypes.INTEGER,

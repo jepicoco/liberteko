@@ -516,6 +516,10 @@ exports.addExemplairesToLot = async (req, res) => {
           erreurs.push({ type_exemplaire, exemplaire_id, error: 'Exemplaire deja sorti' });
           continue;
         }
+        if (['emprunte', 'reserve'].includes(exemplaire.statut)) {
+          erreurs.push({ type_exemplaire, exemplaire_id, error: 'Exemplaire emprunte ou reserve : enregistrez le retour avant la sortie' });
+          continue;
+        }
 
         // Verifier que l'exemplaire n'est pas deja dans un lot actif
         const existeDeja = await ArticleSortie.findOne({
@@ -699,7 +703,7 @@ exports.validerLot = async (req, res) => {
 
     // Marquer chaque article comme sorti (et tracer le mouvement de stock)
     for (const articleSortie of lot.articles) {
-      await articleSortie.marquerArticleSorti(lot);
+      await articleSortie.marquerArticleSorti(lot, transaction);
       await tracerSortieDesherbage(articleSortie, lot, userId, req.structureId, 'sortie');
     }
 

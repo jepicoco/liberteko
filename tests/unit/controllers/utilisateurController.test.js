@@ -439,7 +439,7 @@ describe('utilisateurController - createUtilisateur', () => {
       photo: '/uploads/photo.jpg',
       date_fin_adhesion_association: '2025-12-31',
       notes: 'Test notes'
-    });
+    }, {}, {}, { id: 99, role: 'administrateur' }); // seul un administrateur peut attribuer ce role
 
     const mockUtilisateur = {
       id: 1,
@@ -676,7 +676,9 @@ describe('utilisateurController - updateUtilisateur', () => {
         date_fin_adhesion_association: '2025-12-31',
         notes: 'New notes'
       },
-      { id: '1' }
+      { id: '1' },
+      {},
+      { id: 99, role: 'administrateur' } // seul un administrateur peut attribuer ce role
     );
 
     Utilisateur.findByPk.mockResolvedValue(mockUtilisateur);

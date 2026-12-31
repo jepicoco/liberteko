@@ -706,7 +706,7 @@ async function createEmpruntSilent(article, articleType = 'jeu') {
  */
 async function processRetourSilent(article, articleType = 'jeu') {
   // Construire le filtre avec le bon ID selon le type
-  const filter = { statut: 'en_cours' };
+  const filter = { statut: 'en_cours,en_retard' };
   filter[`${articleType}_id`] = article.id;
 
   const emprunts = await empruntsAPI.getAll(filter);
@@ -936,7 +936,7 @@ async function processRetour(article, articleType = 'jeu') {
     }
 
     // 2. Fallback: proceder au retour sans les infos enrichies
-    const filter = { statut: 'en_cours' };
+    const filter = { statut: 'en_cours,en_retard' };
     filter[`${articleType}_id`] = article.id;
 
     const emprunts = await empruntsAPI.getAll(filter);
@@ -1000,16 +1000,15 @@ async function processReturn(choice) {
       const reservataire = `${returnInfo.articleReservePar.reservataire?.prenom || ''} ${returnInfo.articleReservePar.reservataire?.nom || ''}`;
 
       try {
-        const token = localStorage.getItem('token');
-        await fetch(`/api/reservations/${reservationId}/notify-ready`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        // Met l'exemplaire de cote, passe la reservation a 'prete' et notifie le reservataire
+        await empruntsAPI.traiterReservation(empruntId, 'cote');
       } catch (e) {
-        console.error('[Scanner] Erreur notification reservation:', e);
+        console.error('[Scanner] Erreur mise de cote reservation:', e);
+        playSound('error');
+        flashZone('error');
+        updateStatus(`Retour enregistre mais mise de cote impossible : ${e.message || 'erreur'}`, 'error');
+        addToHistory('error', 'Reservation non traitee', `${typeLabel}: ${article.titre} - reservation #${reservationId}`, article.codeBarre);
+        return;
       }
 
       playSound('success');
@@ -1421,18 +1420,19 @@ async function searchAdherents(query) {
       return;
     }
 
-    resultsDiv.innerHTML = adherents.map(adh => {
-      const initials = (adh.prenom[0] + adh.nom[0]).toUpperCase();
+    lastAdherentSearch = adherents;
+    resultsDiv.innerHTML = adherents.map((adh, i) => {
+      const initials = ((adh.prenom || '?')[0] + (adh.nom || '?')[0]).toUpperCase();
       const badgeClass = adh.statut === 'actif' ? 'bg-success' : 'bg-secondary';
 
       return `
-        <div class="search-result-item" onclick="selectAdherentFromSearch(${adh.id}, '${adh.prenom.replace(/'/g, "\\'")}', '${adh.nom.replace(/'/g, "\\'")}', '${adh.email || ''}', '${adh.statut}', '${adh.code_barre || ''}')">
-          <div class="avatar">${initials}</div>
+        <div class="search-result-item" onclick="selectAdherentFromSearchIdx(${i})">
+          <div class="avatar">${escapeHtml(initials)}</div>
           <div class="info">
-            <div class="name">${adh.prenom} ${adh.nom}</div>
-            <div class="details">${adh.code_barre || 'Pas de code'}</div>
+            <div class="name">${escapeHtml(adh.prenom)} ${escapeHtml(adh.nom)}</div>
+            <div class="details">${escapeHtml(adh.code_barre || 'Pas de code')}</div>
           </div>
-          <span class="badge ${badgeClass}">${adh.statut}</span>
+          <span class="badge ${badgeClass}">${escapeHtml(adh.statut)}</span>
         </div>
       `;
     }).join('');
@@ -1441,6 +1441,14 @@ async function searchAdherents(query) {
     console.error('Erreur recherche adherents:', error);
     resultsDiv.innerHTML = '<p class="text-danger text-center">Erreur de recherche</p>';
   }
+}
+
+// Dernier resultat de recherche d'adherents (evite d'injecter des donnees dans les attributs onclick)
+let lastAdherentSearch = [];
+function selectAdherentFromSearchIdx(index) {
+  const adh = lastAdherentSearch[index];
+  if (!adh) return;
+  selectAdherentFromSearch(adh.id, adh.prenom || '', adh.nom || '', adh.email || '', adh.statut, adh.code_barre || '');
 }
 
 function selectAdherentFromSearch(id, prenom, nom, email, statut, code_barre) {

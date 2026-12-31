@@ -676,7 +676,7 @@ class FamilleService {
     return await TarifCotisation.findOne({
       where: {
         actif: true,
-        nom: { [Op.like]: '%famille%' }
+        libelle: { [Op.like]: '%famille%' }
       }
     });
   }
@@ -693,13 +693,13 @@ class FamilleService {
     const tarifIndividuel = await TarifCotisation.findOne({
       where: {
         actif: true,
-        nom: { [Op.like]: '%annuel%', [Op.notLike]: '%famille%' }
+        libelle: { [Op.like]: '%annuel%', [Op.notLike]: '%famille%' }
       },
-      order: [['montant', 'ASC']]
+      order: [['montant_base', 'ASC']]
     });
 
-    const coutIndividuel = tarifIndividuel ? parseFloat(tarifIndividuel.montant) * nombreMembres : 0;
-    const coutFamille = tarifFamille ? parseFloat(tarifFamille.montant) : coutIndividuel;
+    const coutIndividuel = tarifIndividuel ? parseFloat(tarifIndividuel.montant_base) * nombreMembres : 0;
+    const coutFamille = tarifFamille ? parseFloat(tarifFamille.montant_base) : coutIndividuel;
     const economie = coutIndividuel - coutFamille;
 
     return {

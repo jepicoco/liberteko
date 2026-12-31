@@ -22,7 +22,11 @@ module.exports = (sequelize) => {
     ean: {
       type: DataTypes.STRING(20),
       allowNull: true,
-      comment: 'Code EAN-13 commercial'
+      comment: 'Code EAN-13 commercial',
+      set(value) {
+        const v = value === undefined || value === null ? null : String(value).trim();
+        this.setDataValue('ean', v || null);
+      }
     },
     titre: {
       type: DataTypes.STRING(255),

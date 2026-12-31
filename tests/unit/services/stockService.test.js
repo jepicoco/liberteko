@@ -195,7 +195,8 @@ describe('stockService', () => {
       expect(result.exemplaires).toHaveLength(3);
       const appels = models.ExemplaireLivre.create.mock.calls.map(c => c[0]);
       expect(appels.map(a => a.numero_exemplaire)).toEqual([4, 5, 6]);
-      expect(appels.map(a => a.code_barre)).toEqual(['A', 'B', null]);
+      // Sans code fourni, un code interne est genere : prefixe module + id notice (6) + numero (2)
+      expect(appels.map(a => a.code_barre)).toEqual(['A', 'B', 'LIV00000306']);
       expect(appels[0]).toMatchObject({ livre_id: 3, etat: 'neuf', statut: 'disponible', prix_achat: '8' });
       expect(models.MouvementStock.create).toHaveBeenCalledTimes(3);
       expect(models.MouvementStock.create.mock.calls[0][0]).toMatchObject({ type_mouvement: 'entree', type_article: 'livre', valeur: 8 });

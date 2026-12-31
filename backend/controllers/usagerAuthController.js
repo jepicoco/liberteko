@@ -60,7 +60,7 @@ const login = async (req, res) => {
     }
 
     // Generer le token
-    const token = utilisateur.generateAuthToken();
+    const token = utilisateur.generateAuthToken('usager');
 
     res.json({
       message: 'Connexion reussie',
@@ -116,7 +116,7 @@ const forgotPassword = async (req, res) => {
     const params = await ParametresFront.getParametres();
 
     // Construire le lien
-    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/usager/reset-password.html?token=${resetToken}`;
+    const resetUrl = `${process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:3000'}/usager/reset-password.html?token=${resetToken}`;
 
     // Envoyer l'email
     try {
@@ -264,7 +264,7 @@ const createPassword = async (req, res) => {
     await utilisateur.save();
 
     // Generer un token de connexion
-    const authToken = utilisateur.generateAuthToken();
+    const authToken = utilisateur.generateAuthToken('usager');
 
     res.json({
       message: 'Mot de passe cree avec succes',

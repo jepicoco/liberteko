@@ -156,6 +156,7 @@ const getDashboardStats = async (req, res) => {
           'statut',
           [sequelize.fn('COUNT', sequelize.col('id')), 'count']
         ],
+        where: structure ? { structure_id: structure.id } : undefined,
         group: ['statut']
       });
 
@@ -202,7 +203,7 @@ const getDashboardStats = async (req, res) => {
     const moduleWhere = buildModuleWhereClause(accessibleModules);
 
     const empruntsEnCours = await Emprunt.count({
-      where: { statut: 'en_cours', ...moduleWhere }
+      where: { statut: { [Op.in]: ['en_cours', 'en_retard'] }, ...moduleWhere }
     });
 
     const empruntsEnRetard = await Emprunt.count({
@@ -467,7 +468,7 @@ const getActiveMembers = async (req, res) => {
       include: [{
         model: Utilisateur,
         as: 'utilisateur',
-        attributes: ['id', 'nom', 'prenom', 'email', 'statut']
+        attributes: ['id', 'nom', 'prenom', 'statut']
       }],
       group: ['utilisateur_id'],
       order: [[sequelize.literal('emprunt_count'), 'DESC']],
@@ -731,7 +732,7 @@ const getCotisationsStats = async (req, res) => {
       attributes: [
         'statut',
         [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
-        [sequelize.fn('SUM', sequelize.col('montant')), 'total']
+        [sequelize.fn('SUM', sequelize.col('montant_paye')), 'total']
       ],
       where: {
         date_paiement: { [Op.between]: [startDate, endDate] }
@@ -749,7 +750,7 @@ const getCotisationsStats = async (req, res) => {
       attributes: [
         [sequelize.fn('DATE_FORMAT', sequelize.col('date_paiement'), '%Y-%m'), 'month'],
         [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
-        [sequelize.fn('SUM', sequelize.col('montant')), 'total']
+        [sequelize.fn('SUM', sequelize.col('montant_paye')), 'total']
       ],
       where: {
         date_paiement: { [Op.between]: [startDate, endDate] }
@@ -818,7 +819,7 @@ const getNeverBorrowed = async (req, res) => {
     }
 
     const modelMapping = {
-      'ludotheque': { model: Jeu, fk: 'jeu_id', type: 'jeu', emplacementField: 'emplacement_jeu_id' },
+      'ludotheque': { model: Jeu, fk: 'jeu_id', type: 'jeu', emplacementField: 'emplacement_id' },
       'bibliotheque': { model: Livre, fk: 'livre_id', type: 'livre', emplacementField: 'emplacement_livre_id' },
       'filmotheque': { model: Film, fk: 'film_id', type: 'film', emplacementField: 'emplacement_film_id' },
       'discotheque': { model: Disque, fk: 'disque_id', type: 'disque', emplacementField: 'emplacement_disque_id' }

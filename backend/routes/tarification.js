@@ -18,7 +18,7 @@ const { structureContext } = require('../middleware/structureContext');
 router.post('/simuler',
   verifyToken,
   structureContext(),
-  checkRole(['gestionnaire', 'comptable', 'administrateur']),
+  checkRole(['benevole', 'agent', 'gestionnaire', 'comptable', 'administrateur']),
   tarificationController.simulerCotisation
 );
 
@@ -26,7 +26,7 @@ router.post('/simuler',
 router.post('/creer',
   verifyToken,
   structureContext({ required: true }),
-  checkRole(['gestionnaire', 'comptable', 'administrateur']),
+  checkRole(['benevole', 'agent', 'gestionnaire', 'comptable', 'administrateur']),
   tarificationController.creerCotisation
 );
 

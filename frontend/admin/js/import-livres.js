@@ -2,6 +2,12 @@
  * Import Livres BDP - JavaScript
  * Gestion de l'interface d'import de livres depuis fichiers ISO 2709 (MARC/UNIMARC)
  */
+// En-tete de structure : les lots et notices importes sont rattaches a la structure selectionnee
+function structureHeader() {
+  const sid = typeof getCurrentStructureId === 'function' ? getCurrentStructureId() : null;
+  return sid ? { 'X-Structure-Id': String(sid) } : {};
+}
+
 
 // State
 let selectedFile = null;
@@ -169,7 +175,7 @@ async function analyzeFile() {
     const response = await fetch('/api/import/livres/iso', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader()
       },
       body: formData
     });
@@ -305,7 +311,7 @@ async function resolveAndConfirm() {
       await fetch(`/api/import/livres/resolve/${sessionId}`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken')}`,
+          'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader(),
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ createMissing: true })
@@ -330,7 +336,7 @@ async function startImport() {
     const response = await fetch(`/api/import/livres/confirm/${sessionId}`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`,
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader(),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -457,7 +463,7 @@ async function loadBDPStats() {
   try {
     const response = await fetch('/api/import/livres/lots/stats', {
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader()
       }
     });
 
@@ -507,7 +513,7 @@ async function loadLots() {
   try {
     const response = await fetch(`/api/import/livres/lots?status=${filter}`, {
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader()
       }
     });
 
@@ -586,7 +592,7 @@ async function confirmerRetour() {
     const response = await fetch(`/api/import/livres/lots/${currentLotId}/retour`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`,
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader(),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -624,7 +630,7 @@ async function loadHistory() {
   try {
     const response = await fetch('/api/import/livres/history', {
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`, ...structureHeader()
       }
     });
 

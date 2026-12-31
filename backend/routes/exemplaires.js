@@ -6,10 +6,11 @@ const express = require('express');
 const router = express.Router();
 const exemplaireController = require('../controllers/exemplaireController');
 const { verifyToken } = require('../middleware/auth');
+const { structureContext } = require('../middleware/structureContext');
 const { isAgent, isGestionnaire, checkDynamicModuleAccess } = require('../middleware/checkRole');
 
 // Toutes les routes necessitent authentification
-router.use(verifyToken);
+router.use(verifyToken, structureContext());
 
 // ============================================================
 // Routes speciales (doivent etre avant les routes parametrees)

@@ -6,10 +6,11 @@
 const express = require('express');
 const router = express.Router();
 const { verifyToken } = require('../middleware/auth');
+const { isBenevole, isGestionnaire } = require('../middleware/checkRole');
 const calendrierController = require('../controllers/calendrierController');
 
 // Protection de toutes les routes
-router.use(verifyToken);
+router.use(verifyToken, isBenevole());
 
 // ==================== Vacances Scolaires (France uniquement) ====================
 
@@ -31,7 +32,7 @@ router.get('/vacances', calendrierController.getVacances);
  * Importe les vacances scolaires comme fermetures exceptionnelles
  * Body: site_id (optionnel), zone, annee_scolaire
  */
-router.post('/vacances/import', calendrierController.importVacances);
+router.post('/vacances/import', isGestionnaire(), calendrierController.importVacances);
 
 // ==================== Jours Fériés ====================
 
@@ -53,7 +54,7 @@ router.get('/jours-feries', calendrierController.getJoursFeries);
  * Importe les jours fériés comme fermetures exceptionnelles
  * Body: site_id (optionnel), pays, annee
  */
-router.post('/jours-feries/import', calendrierController.importJoursFeries);
+router.post('/jours-feries/import', isGestionnaire(), calendrierController.importJoursFeries);
 
 /**
  * GET /api/calendrier/jours-feries/verifier
@@ -81,14 +82,14 @@ router.get('/site/:siteId', calendrierController.getParametresSite);
  * PUT /api/calendrier/site/:siteId
  * Met à jour les paramètres calendrier pour un site spécifique
  */
-router.put('/site/:siteId', calendrierController.updateParametresSite);
+router.put('/site/:siteId', isGestionnaire(), calendrierController.updateParametresSite);
 
 /**
  * PUT /api/calendrier/parametres
  * Met à jour les paramètres calendrier
  * Body: site_id (optionnel), pays, zone_vacances, ouvert_jours_feries, ouvert_vacances
  */
-router.put('/parametres', calendrierController.updateParametres);
+router.put('/parametres', isGestionnaire(), calendrierController.updateParametres);
 
 // ==================== Fermetures globales ====================
 
@@ -104,12 +105,12 @@ router.get('/fermetures', calendrierController.getFermetures);
  * Ajoute une fermeture globale (tous les sites)
  * Body: date_debut, date_fin, motif, type, recurrent_annuel
  */
-router.post('/fermetures', calendrierController.createFermeture);
+router.post('/fermetures', isGestionnaire(), calendrierController.createFermeture);
 
 /**
  * DELETE /api/calendrier/fermetures/:id
  * Supprime une fermeture
  */
-router.delete('/fermetures/:id', calendrierController.deleteFermeture);
+router.delete('/fermetures/:id', isGestionnaire(), calendrierController.deleteFermeture);
 
 module.exports = router;

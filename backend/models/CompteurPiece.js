@@ -53,8 +53,8 @@ module.exports = (sequelize) => {
    */
   CompteurPiece.genererNumero = async function(typePiece, exercice, transaction = null) {
     // Validation des paramètres
-    if (!['COT', 'FAC', 'AVO', 'REC'].includes(typePiece)) {
-      throw new Error(`Type de pièce invalide: ${typePiece}. Valeurs autorisées: COT, FAC, AVO, REC`);
+    if (!['COT', 'FAC', 'AVO', 'REC', 'SOR', 'REI'].includes(typePiece)) {
+      throw new Error(`Type de pièce invalide: ${typePiece}. Valeurs autorisées: COT, FAC, AVO, REC, SOR, REI`);
     }
 
     if (!Number.isInteger(exercice) || exercice < 2000 || exercice > 2100) {

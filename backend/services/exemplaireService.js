@@ -93,7 +93,7 @@ async function syncStatutNotice(typeValue, articleId, { transaction } = {}) {
     raw: true,
     transaction
   });
-  const statut = deriverStatutNotice(rows.map(r => r.statut));
+  const statut = deriverStatutNotice((rows || []).map(r => r.statut));
   await Article.update(
     { statut },
     { where: { id: articleId, statut: { [Op.ne]: statut } }, transaction, hooks: false }
@@ -244,6 +244,34 @@ function normaliserDemandeExemplaires(payload = {}) {
 }
 
 /**
+ * Genere un code-barres interne unique pour un exemplaire : prefixe du type (JEU, LIV, FIL, DIS),
+ * identifiant de la notice sur 6 chiffres, numero d'exemplaire sur 2 chiffres (ex. JEU00012301).
+ * Verifie l'unicite dans la table des exemplaires et parmi les codes de notices historiques.
+ *
+ * @param {string} typeValue
+ * @param {Object} article - { id }
+ * @param {number} numero - numero d'exemplaire
+ * @param {Object} [options] - { transaction }
+ * @returns {Promise<string>}
+ */
+async function genererCodeExemplaire(typeValue, article, numero, options = {}) {
+  const { def, Exemplaire, Article } = getModels(typeValue);
+  const { transaction } = options;
+  const prefixe = def.type.toUpperCase().slice(0, 3);
+  const base = `${prefixe}${String(article.id).padStart(6, '0')}`;
+  let n = Number(numero) || 1;
+  for (let essai = 0; essai < 100; essai++, n++) {
+    const code = `${base}${String(n).padStart(2, '0')}`;
+    const [dansExemplaires, dansNotices] = await Promise.all([
+      Exemplaire.findOne({ where: { code_barre: code }, attributes: ['id'], transaction }),
+      Article.findOne({ where: { code_barre: code }, attributes: ['id'], transaction })
+    ]);
+    if (!dansExemplaires && !dansNotices) return code;
+  }
+  return `${base}${Date.now().toString(36).toUpperCase()}`;
+}
+
+/**
  * Cree les exemplaires initiaux d'une notice (creation manuelle, import, lot).
  * Chaque exemplaire genere un mouvement de stock 'entree'.
  *
@@ -256,9 +284,13 @@ function normaliserDemandeExemplaires(payload = {}) {
 async function creerExemplairesInitiaux(typeValue, article, payload = {}, ctx = {}) {
   const { def, Exemplaire } = getModels(typeValue);
   const specs = normaliserDemandeExemplaires(payload);
-  if (specs.length === 0) return [];
-
   const { transaction } = ctx;
+  if (specs.length === 0) {
+    // Notice creee sans exemplaire : son statut derive devient 'indisponible'
+    await syncStatutNotice(def.type, article.id, { transaction });
+    return [];
+  }
+
   let numero = await Exemplaire.getNextNumeroExemplaire(article.id);
   const crees = [];
 
@@ -266,10 +298,12 @@ async function creerExemplairesInitiaux(typeValue, article, payload = {}, ctx = 
   const stockService = require('./stockService');
 
   for (const spec of specs) {
+    const numeroCourant = numero++;
+    const codeBarre = spec.code_barre || await genererCodeExemplaire(def.type, article, numeroCourant, { transaction });
     const exemplaire = await Exemplaire.create({
       [def.fk]: article.id,
-      numero_exemplaire: numero++,
-      code_barre: spec.code_barre,
+      numero_exemplaire: numeroCourant,
+      code_barre: codeBarre,
       etat: spec.etat,
       notes: spec.notes,
       emplacement_id: spec.emplacement_id,
@@ -621,6 +655,7 @@ function serialiserExemplaire(exemplaire) {
 }
 
 module.exports = {
+  genererCodeExemplaire,
   MAX_EXEMPLAIRES_CREATION,
   getModels,
   libelleStatut,

@@ -432,6 +432,14 @@ const createJeu = async (req, res) => {
   } catch (error) {
     logger.error('Create jeu error:', error);
 
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({
+        error: 'Doublon',
+        code: 'NOTICE_EXISTANTE',
+        message: 'Un jeu avec le même EAN existe déjà dans cette structure'
+      });
+    }
+
     if (error.name === 'SequelizeValidationError') {
       return res.status(400).json({
         error: 'Validation error',

@@ -222,10 +222,11 @@ MySQL with Sequelize ORM. Key model groups:
 
 ### Authentication
 
-- JWT tokens (24h expiry) via `Authorization: Bearer <token>`
-- Admin auth: `/api/auth` (token stored as `token`)
-- Member auth: `/api/usager/auth` (token stored as `usager_token`)
-- Roles: usager, benevole, gestionnaire, comptable, administrateur
+- JWT tokens (24h expiry) via `Authorization: Bearer <token>`; every token carries a `scope` claim (`staff` or `usager`)
+- Admin auth: `/api/auth` (token stored as `authToken` in the admin frontend). `verifyToken` rejects usager-scoped tokens, non-staff roles and inactive accounts
+- Member auth: `/api/usager/auth` (token stored as `usager_token`, scope `usager`)
+- Roles (`constants/roles.js`, `ROLE_HIERARCHY`): usager < benevole < agent < gestionnaire < comptable < administrateur. Route guards use `isBenevole()`, `isAgent()`, `isGestionnaire()`, `isComptable()`, `isAdmin()` or `checkRole([...])`
+- Staff may only grant a role at or below their own level; only an administrateur grants `administrateur` (changes are audit-logged)
 
 ## Key Patterns
 
@@ -295,7 +296,7 @@ Generate secure secrets: `node -e "console.log(require('crypto').randomBytes(32)
 
 - Secret validation at startup (rejects weak/short values)
 - CSP enabled in production
-- Rate limiting: 5 login attempts/15min, 3 password resets/hour, 100 API calls/15min
+- Rate limiting: 5 login attempts/15min, 3 password resets/hour, 500 API calls/15min (disabled when `NODE_ENV=test` or `DISABLE_RATE_LIMIT=true`)
 - Maintenance mode with IP whitelist
 
 ## Collection Module Pattern

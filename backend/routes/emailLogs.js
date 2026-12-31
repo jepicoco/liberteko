@@ -2,10 +2,11 @@ const express = require('express');
 const router = express.Router();
 const emailLogController = require('../controllers/emailLogController');
 const { verifyToken } = require('../middleware/auth');
+const { isGestionnaire, isAdmin } = require('../middleware/checkRole');
 const { structureContext } = require('../middleware/structureContext');
 
 // Toutes les routes nécessitent une authentification
-router.use(verifyToken);
+router.use(verifyToken, isGestionnaire());
 
 /**
  * @route   GET /api/email-logs
@@ -47,6 +48,6 @@ router.get('/:id', emailLogController.getEmailLogById);
  * @header  X-Structure-Id (optionnel, filtre par structure)
  * @access  Private
  */
-router.post('/purge', structureContext(), emailLogController.purgeOldLogs);
+router.post('/purge', isAdmin(), structureContext(), emailLogController.purgeOldLogs);
 
 module.exports = router;

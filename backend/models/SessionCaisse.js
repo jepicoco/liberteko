@@ -138,7 +138,7 @@ module.exports = (sequelize) => {
   SessionCaisse.prototype.calculerSoldeTheorique = async function() {
     const MouvementCaisse = sequelize.models.MouvementCaisse;
     const mouvements = await MouvementCaisse.findAll({
-      where: { session_caisse_id: this.id }
+      where: { session_caisse_id: this.id, statut: 'valide' }
     });
 
     let totalEntrees = 0;
@@ -161,7 +161,7 @@ module.exports = (sequelize) => {
   SessionCaisse.prototype.mettreAJourStats = async function() {
     const MouvementCaisse = sequelize.models.MouvementCaisse;
     const mouvements = await MouvementCaisse.findAll({
-      where: { session_caisse_id: this.id }
+      where: { session_caisse_id: this.id, statut: 'valide' }
     });
 
     let totalEntrees = 0;

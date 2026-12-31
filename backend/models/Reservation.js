@@ -280,8 +280,11 @@ module.exports = (sequelize) => {
    * @param {number} itemId - ID de l'article
    * @returns {Promise<Reservation|null>}
    */
+  // Cle etrangere de la table reservations : les disques utilisent cd_id
+  const cleEtrangere = (itemType) => (itemType === 'disque' ? 'cd_id' : `${itemType}_id`);
+
   Reservation.getNextInQueue = async function(itemType, itemId) {
-    const foreignKey = `${itemType}_id`;
+    const foreignKey = cleEtrangere(itemType);
 
     return await Reservation.findOne({
       where: {
@@ -305,7 +308,7 @@ module.exports = (sequelize) => {
    * @returns {Promise<number>}
    */
   Reservation.countQueueForItem = async function(itemType, itemId) {
-    const foreignKey = `${itemType}_id`;
+    const foreignKey = cleEtrangere(itemType);
 
     return await Reservation.count({
       where: {
@@ -322,7 +325,7 @@ module.exports = (sequelize) => {
    * @returns {Promise<number>}
    */
   Reservation.getNextQueuePosition = async function(itemType, itemId) {
-    const foreignKey = `${itemType}_id`;
+    const foreignKey = cleEtrangere(itemType);
 
     const maxPosition = await Reservation.max('position_queue', {
       where: {
@@ -342,7 +345,7 @@ module.exports = (sequelize) => {
    * @returns {Promise<Reservation|null>}
    */
   Reservation.findActiveForUserAndItem = async function(utilisateurId, itemType, itemId) {
-    const foreignKey = `${itemType}_id`;
+    const foreignKey = cleEtrangere(itemType);
 
     return await Reservation.findOne({
       where: {

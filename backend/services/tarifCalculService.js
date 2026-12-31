@@ -10,6 +10,38 @@ const {
   CotisationReduction, Commune, ArbreDecision, sequelize
 } = require('../models');
 const quotientFamilialService = require('./quotientFamilialService');
+
+const MODES_PAIEMENT_COTISATION = ['especes', 'cheque', 'carte_bancaire', 'virement', 'prelevement', 'autre'];
+
+/**
+ * Normalise un libelle ou code de mode de paiement vers l'ENUM de cotisations.mode_paiement
+ */
+function normaliserModePaiement(valeur) {
+  if (!valeur) return null;
+  const v = String(valeur).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (MODES_PAIEMENT_COTISATION.includes(v)) return v;
+  if (/esp|cash|liquide/.test(v)) return 'especes';
+  if (/cheq|chq/.test(v)) return 'cheque';
+  if (/carte|\bcb\b|bancaire|tpe|sumup/.test(v)) return 'carte_bancaire';
+  if (/vir/.test(v)) return 'virement';
+  if (/prel|sepa/.test(v)) return 'prelevement';
+  return 'autre';
+}
+
+/**
+ * Mode de paiement d'une cotisation : valeur explicite, sinon libelle du ModePaiement designe par son id
+ */
+async function resoudreModePaiement(data) {
+  const explicite = normaliserModePaiement(data.mode_paiement || data.modePaiement);
+  if (explicite) return explicite;
+  const modeId = data.mode_paiement_id || data.modePaiementId;
+  if (modeId) {
+    const { ModePaiement } = require('../models');
+    const mode = ModePaiement ? await ModePaiement.findByPk(modeId) : null;
+    if (mode) return normaliserModePaiement(mode.libelle) || 'autre';
+  }
+  return 'especes';
+}
 const arbreDecisionService = require('./arbreDecisionService');
 const logger = require('../utils/logger');
 const { Op } = require('sequelize');
@@ -530,9 +562,9 @@ async function creerCotisation(utilisateurId, tarifCotisationId, data, createdBy
       montant_base: simulation.calcul.tarif_base,
       reduction_appliquee: simulation.calcul.total_reductions,
       montant_paye: simulation.calcul.montant_final,
-      date_paiement: data.date_paiement || new Date(),
-      mode_paiement: data.mode_paiement || 'especes',
-      reference_paiement: data.reference_paiement,
+      date_paiement: data.date_paiement || data.datePaiement || new Date(),
+      mode_paiement: await resoudreModePaiement(data),
+      reference_paiement: data.reference_paiement || data.referencePaiement || null,
       notes: data.notes,
       statut: 'en_cours',
       structure_id: data.structureId,
@@ -586,6 +618,21 @@ async function creerCotisation(utilisateurId, tarifCotisationId, data, createdBy
     );
 
     await transaction.commit();
+
+    // Écritures comptables et confirmation (hors transaction, non bloquants)
+    try {
+      await require('./comptabiliteService').genererEcrituresCotisation(cotisation);
+    } catch (error) {
+      logger.warn(`Écritures comptables non générées pour la cotisation ${cotisation.id}: ${error.message}`);
+    }
+    try {
+      const utilisateurCotisant = await Utilisateur.findByPk(utilisateurId);
+      if (utilisateurCotisant) {
+        await require('./eventTriggerService').triggerCotisationCreated(cotisation, utilisateurCotisant);
+      }
+    } catch (error) {
+      logger.warn(`Confirmation de cotisation non envoyée (${cotisation.id}): ${error.message}`);
+    }
 
     // 7. Verrouiller l'arbre de décision s'il a été utilisé
     if (simulation.arbre_decision?.id) {

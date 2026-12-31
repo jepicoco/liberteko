@@ -161,7 +161,10 @@ describe('empruntController - getAllEmprunts', () => {
       where: {},
       include: [
         { model: Utilisateur, as: 'utilisateur' },
-        { model: Jeu, as: 'jeu' }
+        { model: Jeu, as: 'jeu', required: false },
+        { model: Livre, as: 'livre', required: false },
+        { model: Film, as: 'film', required: false },
+        { model: Disque, as: 'disque', required: false }
       ],
       limit: 50,
       offset: 0,
@@ -392,7 +395,10 @@ describe('empruntController - getEmpruntById', () => {
     expect(Emprunt.findByPk).toHaveBeenCalledWith('1', {
       include: [
         { model: Utilisateur, as: 'utilisateur' },
-        { model: Jeu, as: 'jeu' }
+        { model: Jeu, as: 'jeu', required: false },
+        { model: Livre, as: 'livre', required: false },
+        { model: Film, as: 'film', required: false },
+        { model: Disque, as: 'disque', required: false }
       ]
     });
 

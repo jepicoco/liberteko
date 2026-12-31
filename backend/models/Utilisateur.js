@@ -326,12 +326,17 @@ module.exports = (sequelize) => {
     return await bcrypt.compare(candidatePassword, this.password);
   };
 
-  Utilisateur.prototype.generateAuthToken = function() {
+  /**
+   * Jeton JWT. `scope` distingue l'interface d'administration ('staff') du
+   * portail usager ('usager') : un jeton du portail n'ouvre jamais l'API admin.
+   */
+  Utilisateur.prototype.generateAuthToken = function(scope = 'staff') {
     return jwt.sign(
       {
         id: this.id,
         email: this.email,
-        statut: this.statut
+        statut: this.statut,
+        scope
       },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }

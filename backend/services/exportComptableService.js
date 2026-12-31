@@ -98,17 +98,53 @@ class BaseExporter {
   }
 
   /**
+   * Resout un champ de configuration d'export vers la valeur de l'ecriture.
+   * Les configurations (EBP, Sage, Ciel, FEC) utilisent des noms de colonnes
+   * metier (compte_general, piece_comptable, date_piece...) differents des
+   * attributs du modele EcritureComptable : on les aligne ici.
+   */
+  resolveChamp(ecriture, champ) {
+    const direct = ecriture[champ];
+    if (direct !== undefined && direct !== null) return direct;
+
+    const ALIAS = {
+      compte_general: 'compte_numero',
+      compte_lib: 'compte_libelle',
+      compte_aux_lib: 'compte_auxiliaire',
+      piece_comptable: 'piece_reference',
+      date_piece: 'piece_date',
+      date_echeance: 'piece_date',
+      journal_lib: 'journal_libelle',
+      section_analytique: 'section_analytique_id'
+    };
+    if (ALIAS[champ] && ecriture[ALIAS[champ]] !== undefined) return ecriture[ALIAS[champ]];
+
+    const debit = parseFloat(ecriture.debit || 0);
+    const credit = parseFloat(ecriture.credit || 0);
+    switch (champ) {
+      case 'montant':
+      case 'montant_devise':
+        return debit > 0 ? debit : credit;
+      case 'sens':
+        return debit > 0 ? 'D' : 'C';
+      default:
+        return direct;
+    }
+  }
+
+  /**
    * Obtient la valeur d'un champ depuis une ecriture
    */
   getChampValue(ecriture, champDef) {
     const { champ, format, largeur, defaut } = champDef;
+    const brut = this.resolveChamp(ecriture, champ);
 
     // Valeur par defaut
-    if (defaut !== undefined && (ecriture[champ] === null || ecriture[champ] === undefined)) {
+    if (defaut !== undefined && (brut === null || brut === undefined)) {
       return defaut;
     }
 
-    let valeur = ecriture[champ];
+    const valeur = brut;
 
     // Traitement selon le type de format
     switch (format) {

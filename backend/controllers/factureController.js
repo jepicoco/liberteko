@@ -277,9 +277,9 @@ const factureController = {
       const { ModePaiement, TauxTVA, CompteBancaire } = require('../models');
 
       const [modesPaiement, tauxTVA, comptesBancaires] = await Promise.all([
-        ModePaiement.findAll({ where: { actif: true }, order: [['nom', 'ASC']] }),
+        ModePaiement.findAll({ where: { actif: true }, order: [['ordre_affichage', 'ASC'], ['libelle', 'ASC']] }),
         TauxTVA.findAll({ where: { actif: true }, order: [['taux', 'ASC']] }),
-        CompteBancaire.findAll({ where: { actif: true }, order: [['nom', 'ASC']] })
+        CompteBancaire.findAll({ where: { actif: true }, order: [['libelle', 'ASC']] })
       ]);
 
       res.json({

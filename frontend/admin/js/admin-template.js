@@ -21,6 +21,72 @@ window.USER_STRUCTURES = null;
 // Structure actuellement selectionnee
 window.CURRENT_STRUCTURE_ID = null;
 
+/**
+ * Charge les structures accessibles a l'utilisateur (avec role effectif)
+ * et restaure la structure selectionnee (localStorage), sinon la premiere.
+ * @returns {Promise<Array>}
+ */
+async function loadUserStructures() {
+    try {
+        const token = localStorage.getItem('authToken');
+        if (!token) {
+            window.USER_STRUCTURES = [];
+            window.IS_ADMIN_GLOBAL = false;
+            return [];
+        }
+
+        const response = await fetch('/api/parametres/mes-structures', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (response.ok) {
+            const structures = await response.json();
+            window.USER_STRUCTURES = Array.isArray(structures) ? structures : [];
+            window.IS_ADMIN_GLOBAL = window.USER_STRUCTURES.length > 0 &&
+                window.USER_STRUCTURES.every(s => s.is_admin_global === true);
+
+            const savedStructureId = parseInt(localStorage.getItem('selectedStructureId'), 10);
+            if (savedStructureId && window.USER_STRUCTURES.find(s => s.id === savedStructureId)) {
+                window.CURRENT_STRUCTURE_ID = savedStructureId;
+            } else if (window.USER_STRUCTURES.length > 0) {
+                // Les ecritures exigent X-Structure-Id : on selectionne la premiere structure par defaut
+                window.CURRENT_STRUCTURE_ID = window.USER_STRUCTURES[0].id;
+                localStorage.setItem('selectedStructureId', window.CURRENT_STRUCTURE_ID);
+            }
+            return window.USER_STRUCTURES;
+        }
+    } catch (error) {
+        console.error('Erreur chargement structures:', error);
+    }
+
+    window.USER_STRUCTURES = [];
+    window.IS_ADMIN_GLOBAL = false;
+    return [];
+}
+
+/**
+ * Identifiant de la structure selectionnee (null = toutes)
+ * @returns {number|null}
+ */
+function getCurrentStructureId() {
+    return window.CURRENT_STRUCTURE_ID;
+}
+
+/**
+ * Change la structure selectionnee et recharge la page pour appliquer le filtre
+ * @param {number|null} structureId
+ */
+function setCurrentStructure(structureId) {
+    window.CURRENT_STRUCTURE_ID = structureId;
+    if (structureId) {
+        localStorage.setItem('selectedStructureId', structureId);
+    } else {
+        localStorage.removeItem('selectedStructureId');
+    }
+    window.dispatchEvent(new CustomEvent('structureChanged', { detail: { structureId } }));
+    window.location.reload();
+}
+
 // Hierarchie des roles (niveau croissant)
 const ROLE_HIERARCHY = {
     'usager': 0,

@@ -274,7 +274,8 @@ class ComptabiliteService {
         credit: 0,
         date_validation: datePaiement,
         cotisation_id: cotisation.id,
-        section_analytique_id: parametrage?.section_analytique_id || null
+        section_analytique_id: parametrage?.section_analytique_id || null,
+        structure_id: cotisation.structure_id || null
       }, { transaction });
 
       ecritures.push(ecritureDebit);
@@ -296,7 +297,8 @@ class ComptabiliteService {
         credit: parseFloat(cotisation.montant_paye),
         date_validation: datePaiement,
         cotisation_id: cotisation.id,
-        section_analytique_id: parametrage?.section_analytique_id || null
+        section_analytique_id: parametrage?.section_analytique_id || null,
+        structure_id: cotisation.structure_id || null
       }, { transaction });
 
       ecritures.push(ecritureCredit);

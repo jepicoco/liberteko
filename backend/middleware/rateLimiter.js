@@ -5,8 +5,8 @@
 
 const rateLimit = require('express-rate-limit');
 
-// Désactiver le rate limiting en développement par défaut
-const isRateLimitDisabled = process.env.NODE_ENV !== 'production' || process.env.DISABLE_RATE_LIMIT === 'true';
+// Désactivé uniquement en test, ou explicitement via DISABLE_RATE_LIMIT=true (dev)
+const isRateLimitDisabled = process.env.NODE_ENV === 'test' || process.env.DISABLE_RATE_LIMIT === 'true';
 
 /**
  * Limiter global pour toutes les routes API
@@ -27,11 +27,11 @@ const apiLimiter = rateLimit({
 
 /**
  * Limiter pour les tentatives de login
- * 20 tentatives par 15 minutes par IP
+ * 5 tentatives echouees par 15 minutes par IP (les connexions reussies ne comptent pas)
  */
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // 20 tentatives max
+  max: 5, // 5 tentatives max
   message: {
     error: 'Trop de tentatives de connexion',
     message: 'Trop de tentatives de connexion depuis cette adresse IP. Veuillez réessayer dans 15 minutes.',

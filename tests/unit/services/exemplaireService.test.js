@@ -214,7 +214,7 @@ describe('exemplaireService', () => {
         jeu_id: 10, numero_exemplaire: 3, code_barre: 'CB-A', statut: 'disponible'
       }), { transaction });
       expect(models.ExemplaireJeu.create).toHaveBeenNthCalledWith(2, expect.objectContaining({
-        jeu_id: 10, numero_exemplaire: 4, code_barre: null
+        jeu_id: 10, numero_exemplaire: 4, code_barre: 'JEU00001004'
       }), { transaction });
       expect(stockService.enregistrerDepuisExemplaire).toHaveBeenCalledTimes(2);
       expect(stockService.enregistrerDepuisExemplaire).toHaveBeenCalledWith('jeu', expect.anything(), expect.objectContaining({
@@ -222,10 +222,15 @@ describe('exemplaireService', () => {
       }));
     });
 
-    it('ne crée rien pour nb_exemplaires = 0', async () => {
-      const crees = await service.creerExemplairesInitiaux('livre', { id: 1 }, { nb_exemplaires: 0 });
+    it('ne crée rien pour nb_exemplaires = 0 et passe la notice en indisponible', async () => {
+      models.ExemplaireLivre.findAll.mockResolvedValue([]);
+      models.Livre.update.mockResolvedValue([1]);
+
+      const crees = await service.creerExemplairesInitiaux('livre', { id: 1 }, { nb_exemplaires: 0 }, { transaction });
       expect(crees).toEqual([]);
       expect(models.ExemplaireLivre.create).not.toHaveBeenCalled();
+      expect(models.ExemplaireLivre.findAll).toHaveBeenCalledWith(expect.objectContaining({ where: { livre_id: 1 } }));
+      expect(models.Livre.update).toHaveBeenCalledWith({ statut: 'indisponible' }, expect.objectContaining({ transaction }));
     });
 
     it("n'échoue pas si la trace de stock échoue", async () => {

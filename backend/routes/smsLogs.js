@@ -2,10 +2,14 @@ const express = require('express');
 const router = express.Router();
 const smsLogController = require('../controllers/smsLogController');
 const { verifyToken } = require('../middleware/auth');
+const { isGestionnaire, isAdmin } = require('../middleware/checkRole');
 const { structureContext } = require('../middleware/structureContext');
 
 // Toutes les routes nécessitent une authentification
-router.use(verifyToken);
+// Le webhook fournisseur (mise a jour du statut de livraison) est declare avant le garde d'authentification
+router.post('/webhook', smsLogController.updateSmsStatus);
+
+router.use(verifyToken, isGestionnaire());
 
 /**
  * @route   GET /api/sms-logs
@@ -55,7 +59,7 @@ router.get('/:id', smsLogController.getSmsLogById);
  * @header  X-Structure-Id (optionnel, filtre par structure)
  * @access  Private
  */
-router.post('/purge', structureContext(), smsLogController.purgeOldLogs);
+router.post('/purge', isAdmin(), structureContext(), smsLogController.purgeOldLogs);
 
 /**
  * @route   POST /api/sms-logs/webhook
@@ -63,6 +67,5 @@ router.post('/purge', structureContext(), smsLogController.purgeOldLogs);
  * @body    { message_id, statut, date_livraison, erreur_code, erreur_message }
  * @access  Private (peut être public pour les webhooks externes)
  */
-router.post('/webhook', smsLogController.updateSmsStatus);
 
 module.exports = router;

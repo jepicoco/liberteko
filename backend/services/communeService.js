@@ -37,7 +37,7 @@ class CommuneService {
       where,
       order: [
         // Priorite aux correspondances exactes au debut
-        [Commune.sequelize.literal(`CASE WHEN nom LIKE '${query}%' THEN 0 ELSE 1 END`), 'ASC'],
+        [Commune.sequelize.literal(`CASE WHEN nom LIKE ${Commune.sequelize.escape(query + '%')} THEN 0 ELSE 1 END`), 'ASC'],
         ['population', 'DESC'],
         ['nom', 'ASC']
       ],

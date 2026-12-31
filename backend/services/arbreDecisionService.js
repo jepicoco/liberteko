@@ -23,6 +23,25 @@ const {
 const { Op } = require('sequelize');
 const logger = require('../utils/logger');
 
+/**
+ * Nombre de membres des foyers de l'usager (lui compris) ayant une cotisation en cours.
+ * Retourne null si l'usager n'appartient a aucun foyer.
+ */
+async function compterInscritsFoyer(utilisateur) {
+  const { MembreFoyer } = require('../models');
+  if (!MembreFoyer || !utilisateur?.id) return null;
+  const appartenances = await MembreFoyer.findAll({ where: { utilisateur_id: utilisateur.id }, attributes: ['foyer_id'] });
+  const foyerIds = [...new Set(appartenances.map(m => m.foyer_id))];
+  if (!foyerIds.length) return null;
+  const membres = await MembreFoyer.findAll({ where: { foyer_id: { [Op.in]: foyerIds } }, attributes: ['utilisateur_id'] });
+  const ids = [...new Set(membres.map(m => m.utilisateur_id))];
+  return Cotisation.count({
+    where: { utilisateur_id: { [Op.in]: ids }, statut: 'en_cours', periode_fin: { [Op.gte]: new Date() } },
+    distinct: true,
+    col: 'utilisateur_id'
+  });
+}
+
 class ArbreDecisionService {
 
   /**
@@ -498,21 +517,9 @@ class ArbreDecisionService {
     if (utilisateur._nb_inscrits !== undefined) {
       nbInscrits = utilisateur._nb_inscrits;
     } else {
-      // Sinon, compter les inscriptions actives dans la meme famille
-      const familleId = utilisateur.famille_id;
-      if (!familleId) return false;
-
-      nbInscrits = await Cotisation.count({
-        include: [{
-          model: Utilisateur,
-          as: 'utilisateur',
-          where: { famille_id: familleId }
-        }],
-        where: {
-          statut: 'active',
-          date_fin: { [Op.gte]: new Date() }
-        }
-      });
+      // Sinon, compter les membres du foyer ayant une cotisation en cours
+      nbInscrits = await compterInscritsFoyer(utilisateur);
+      if (nbInscrits === null) return false;
     }
 
     // Format frontend: { operateur: '>=', nombre: 2 }
@@ -807,23 +814,11 @@ class ArbreDecisionService {
     if (utilisateur._nb_inscrits !== undefined) {
       nbInscrits = utilisateur._nb_inscrits;
     } else {
-      // Sinon, compter les inscriptions reelles via la famille
-      const familleId = utilisateur.famille_id;
-      if (!familleId) {
-        return { match: false, details: `Pas de famille definie (famille_id: null)` };
+      // Sinon, compter les membres du foyer ayant une cotisation en cours
+      nbInscrits = await compterInscritsFoyer(utilisateur);
+      if (nbInscrits === null) {
+        return { match: false, details: 'Aucun foyer rattache a cet usager' };
       }
-
-      nbInscrits = await Cotisation.count({
-        include: [{
-          model: Utilisateur,
-          as: 'utilisateur',
-          where: { famille_id: familleId }
-        }],
-        where: {
-          statut: 'active',
-          date_fin: { [Op.gte]: new Date() }
-        }
-      });
     }
 
     let match = false;

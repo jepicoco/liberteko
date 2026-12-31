@@ -354,10 +354,10 @@ const caisseController = {
       const { ModePaiement, Site, Utilisateur } = require('../models');
 
       const [modesPaiement, sites, utilisateurs, comptesBancaires] = await Promise.all([
-        ModePaiement.findAll({ where: { actif: true }, order: [['nom', 'ASC']] }),
+        ModePaiement.findAll({ where: { actif: true }, order: [['ordre_affichage', 'ASC'], ['libelle', 'ASC']] }),
         Site.findAll({ where: { actif: true }, order: [['nom', 'ASC']] }),
         Utilisateur.findAll({
-          where: { actif: true, role: ['administrateur', 'gestionnaire', 'benevole'] },
+          where: { statut: 'actif', role: ['administrateur', 'comptable', 'gestionnaire', 'agent', 'benevole'] },
           attributes: ['id', 'nom', 'prenom'],
           order: [['nom', 'ASC']]
         }),

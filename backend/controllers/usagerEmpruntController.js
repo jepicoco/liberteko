@@ -13,6 +13,12 @@ const {
 } = require('../models');
 const logger = require('../utils/logger');
 
+/** Type d'article d'un emprunt, normalise (le modele renvoie 'cd' pour les disques) */
+function typeArticle(emprunt) {
+  const t = emprunt.getItemType();
+  return t === 'cd' ? 'disque' : t;
+}
+
 /**
  * Helper: Recuperer les parametres de prolongation pour un type
  */
@@ -30,7 +36,9 @@ async function getProlongationParams(itemType) {
     jours: params[`prolongation_jours_${moduleName}`] || 14,
     autoMax: params[`prolongation_auto_max_${moduleName}`] || 1,
     manuellePossible: params[`prolongation_manuelle_${moduleName}`] || false,
-    afficherMsgReservation: params[`prolongation_msg_reservation_${moduleName}`] || true
+    afficherMsgReservation: params[`prolongation_msg_reservation_${moduleName}`] !== undefined && params[`prolongation_msg_reservation_${moduleName}`] !== null
+      ? Boolean(params[`prolongation_msg_reservation_${moduleName}`])
+      : true
   };
 }
 
@@ -108,7 +116,7 @@ const getAll = async (req, res) => {
     // Enrichir les emprunts avec les infos de prolongation possibles
     const empruntsEnrichis = await Promise.all(rows.map(async (emprunt) => {
       const json = emprunt.toJSON();
-      const itemType = emprunt.getItemType();
+      const itemType = typeArticle(emprunt);
 
       if (json.statut === 'en_cours' || json.statut === 'en_retard') {
         const prolongParams = await getProlongationParams(itemType);
@@ -182,7 +190,7 @@ const getEnCours = async (req, res) => {
 
     const result = await Promise.all(emprunts.map(async (emprunt) => {
       const json = emprunt.toJSON();
-      const itemType = emprunt.getItemType();
+      const itemType = typeArticle(emprunt);
       const prolongParams = await getProlongationParams(itemType);
 
       const nbProlongationsAuto = json.prolongations.filter(p =>
@@ -247,7 +255,7 @@ const getHistorique = async (req, res) => {
       return {
         id: json.id,
         item: json.jeu || json.livre || json.film || json.disque,
-        item_type: emprunt.getItemType(),
+        item_type: typeArticle(emprunt),
         date_emprunt: json.date_emprunt,
         date_retour_prevue: json.date_retour_prevue,
         date_retour_effective: json.date_retour_effective,
@@ -309,7 +317,7 @@ const prolonger = async (req, res) => {
     }
 
     // Recuperer les parametres de prolongation
-    const itemType = emprunt.getItemType();
+    const itemType = typeArticle(emprunt);
     const prolongParams = await getProlongationParams(itemType);
 
     // Compter les prolongations automatiques validees
@@ -438,7 +446,7 @@ const getById = async (req, res) => {
     }
 
     const json = emprunt.toJSON();
-    const itemType = emprunt.getItemType();
+    const itemType = typeArticle(emprunt);
 
     // Enrichir avec les infos de prolongation
     if (json.statut !== 'retourne') {

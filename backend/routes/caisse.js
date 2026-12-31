@@ -12,7 +12,7 @@ const { checkRole } = require('../middleware/checkRole');
 router.use(verifyToken);
 
 // Rôles autorisés pour accéder aux données financières
-const ROLES_CAISSE = ['administrateur', 'comptable', 'gestionnaire', 'benevole'];
+const ROLES_CAISSE = ['administrateur', 'comptable', 'gestionnaire', 'agent', 'benevole'];
 
 // ============================================
 // DONNÉES DE RÉFÉRENCE
@@ -64,7 +64,7 @@ router.get('/:id/session', checkRole(ROLES_CAISSE), caisseController.getSessionO
 
 // POST /api/caisses/:id/session/ouvrir - Ouvrir une session
 router.post('/:id/session/ouvrir',
-  checkRole(['administrateur', 'gestionnaire', 'benevole']),
+  checkRole(['administrateur', 'gestionnaire', 'agent', 'benevole']),
   caisseController.ouvrirSession
 );
 
@@ -83,13 +83,13 @@ router.get('/sessions/:sessionId/pdf', checkRole(ROLES_CAISSE), caisseController
 
 // POST /api/caisses/sessions/:sessionId/cloturer - Clôturer une session
 router.post('/sessions/:sessionId/cloturer',
-  checkRole(['administrateur', 'gestionnaire', 'benevole']),
+  checkRole(['administrateur', 'gestionnaire', 'agent', 'benevole']),
   caisseController.cloturerSession
 );
 
 // POST /api/caisses/sessions/:sessionId/annuler - Annuler une session
 router.post('/sessions/:sessionId/annuler',
-  checkRole(['administrateur', 'gestionnaire']),
+  checkRole(['administrateur', 'gestionnaire', 'agent']),
   caisseController.annulerSession
 );
 
@@ -102,13 +102,13 @@ router.get('/sessions/:sessionId/mouvements', checkRole(ROLES_CAISSE), caisseCon
 
 // POST /api/caisses/sessions/:sessionId/mouvements - Enregistrer un mouvement
 router.post('/sessions/:sessionId/mouvements',
-  checkRole(['administrateur', 'gestionnaire', 'benevole']),
+  checkRole(['administrateur', 'gestionnaire', 'agent', 'benevole']),
   caisseController.enregistrerMouvement
 );
 
 // POST /api/caisses/mouvements/:mouvementId/annuler - Annuler un mouvement
 router.post('/mouvements/:mouvementId/annuler',
-  checkRole(['administrateur', 'gestionnaire']),
+  checkRole(['administrateur', 'gestionnaire', 'agent']),
   caisseController.annulerMouvement
 );
 

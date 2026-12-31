@@ -368,7 +368,7 @@ class FrequentationService {
       where,
       attributes: [
         [sequelize.fn('YEAR', sequelize.col('horodatage')), 'annee'],
-        [sequelize.fn('WEEK', sequelize.col('horodatage')), 'semaine'],
+        [sequelize.fn('WEEK', sequelize.col('horodatage'), 3), 'semaine'],
         [sequelize.fn('COUNT', sequelize.col('id')), 'nb_enregistrements'],
         [sequelize.fn('SUM', sequelize.col('nb_adultes')), 'total_adultes'],
         [sequelize.fn('SUM', sequelize.col('nb_enfants')), 'total_enfants'],
@@ -376,11 +376,11 @@ class FrequentationService {
       ],
       group: [
         sequelize.fn('YEAR', sequelize.col('horodatage')),
-        sequelize.fn('WEEK', sequelize.col('horodatage'))
+        sequelize.fn('WEEK', sequelize.col('horodatage'), 3)
       ],
       order: [
         [sequelize.fn('YEAR', sequelize.col('horodatage')), 'ASC'],
-        [sequelize.fn('WEEK', sequelize.col('horodatage')), 'ASC']
+        [sequelize.fn('WEEK', sequelize.col('horodatage'), 3), 'ASC']
       ],
       raw: true
     });

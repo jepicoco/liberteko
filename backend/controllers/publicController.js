@@ -69,6 +69,9 @@ const DISQUE_INCLUDES = [
 function transformRefs(item, type, nouveauteParams = null) {
   const json = item.toJSON();
 
+  // Champs internes jamais exposes au public
+  for (const cle of CHAMPS_INTERNES) delete json[cle];
+
   // Rename *Ref to cleaner names for frontend
   if (json.categoriesRef) {
     json.categories = json.categoriesRef;
@@ -94,6 +97,11 @@ function transformRefs(item, type, nouveauteParams = null) {
 
   return { ...json, type, type_label: type.charAt(0).toUpperCase() + type.slice(1) };
 }
+
+// Statuts de notice jamais publies (archive, perdu, desherbe, sans exemplaire)
+const STATUTS_MASQUES = ['archive', 'perdu', 'sorti', 'indisponible'];
+// Champs de gestion retires des reponses publiques
+const CHAMPS_INTERNES = ['notes', 'prix_achat', 'valeur_achat', 'referent', 'proprietaire', 'code_barre', 'lot_sortie_id', 'date_sortie', 'id_externe', 'structure_id'];
 
 /**
  * Helper: Build public config response
@@ -193,6 +201,7 @@ const getCatalogue = async (req, res) => {
     const {
       type,
       search,
+      statut,
       page = 1,
       limit = 20,
       tri = 'titre',
@@ -220,7 +229,7 @@ const getCatalogue = async (req, res) => {
 
     // Base where clause - exclude archived items
     const baseWhere = {
-      statut: { [Op.notIn]: ['archive', 'perdu'] }
+      statut: statut === 'disponible' ? 'disponible' : { [Op.notIn]: STATUTS_MASQUES }
     };
 
     // Search filter
@@ -435,7 +444,7 @@ const getCatalogueItem = async (req, res) => {
         where: {
           id,
           prive: { [Op.ne]: true },
-          statut: { [Op.notIn]: ['archive', 'perdu'] }
+          statut: { [Op.notIn]: STATUTS_MASQUES }
         },
         include: JEU_INCLUDES
       });
@@ -449,7 +458,7 @@ const getCatalogueItem = async (req, res) => {
       const result = await Livre.findOne({
         where: {
           id,
-          statut: { [Op.notIn]: ['archive', 'perdu'] }
+          statut: { [Op.notIn]: STATUTS_MASQUES }
         },
         include: LIVRE_INCLUDES
       });
@@ -463,7 +472,7 @@ const getCatalogueItem = async (req, res) => {
       const result = await Film.findOne({
         where: {
           id,
-          statut: { [Op.notIn]: ['archive', 'perdu'] }
+          statut: { [Op.notIn]: STATUTS_MASQUES }
         },
         include: FILM_INCLUDES
       });
@@ -477,7 +486,7 @@ const getCatalogueItem = async (req, res) => {
       const result = await Disque.findOne({
         where: {
           id,
-          statut: { [Op.notIn]: ['archive', 'perdu'] }
+          statut: { [Op.notIn]: STATUTS_MASQUES }
         },
         include: DISQUE_INCLUDES
       });
@@ -560,7 +569,7 @@ const getStats = async (req, res) => {
     const stats = {};
 
     const baseCountWhere = {
-      statut: { [Op.notIn]: ['archive', 'perdu'] }
+      statut: { [Op.notIn]: STATUTS_MASQUES }
     };
 
     const jeuCountWhere = {
@@ -734,7 +743,7 @@ const getRandomItems = async (req, res) => {
 
     const items = [];
     const baseWhere = {
-      statut: { [Op.notIn]: ['archive', 'perdu'] }
+      statut: { [Op.notIn]: STATUTS_MASQUES }
     };
 
     // Collecter les articles de chaque module actif
@@ -1044,7 +1053,7 @@ const getGroupeCatalogue = async (req, res) => {
 
     // Base where clause - exclude archived items + structure filter
     const baseWhere = {
-      statut: { [Op.notIn]: ['archive', 'perdu'] },
+      statut: { [Op.notIn]: STATUTS_MASQUES },
       ...structureFilter
     };
 
@@ -1229,7 +1238,7 @@ const getGroupeStats = async (req, res) => {
     const stats = {};
 
     const baseCountWhere = {
-      statut: { [Op.notIn]: ['archive', 'perdu'] },
+      statut: { [Op.notIn]: STATUTS_MASQUES },
       ...structureFilter
     };
 
@@ -1249,7 +1258,7 @@ const getGroupeStats = async (req, res) => {
     if (req.structures.length > 1) {
       stats.par_structure = {};
       for (const s of req.structures) {
-        const sWhere = { structure_id: s.id, statut: { [Op.notIn]: ['archive', 'perdu'] } };
+        const sWhere = { structure_id: s.id, statut: { [Op.notIn]: STATUTS_MASQUES } };
         const sJeuWhere = { ...sWhere, prive: { [Op.ne]: true } };
 
         stats.par_structure[s.code] = {

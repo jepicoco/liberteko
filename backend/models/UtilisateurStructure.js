@@ -30,7 +30,7 @@ module.exports = (sequelize) => {
       }
     },
     role_structure: {
-      type: DataTypes.ENUM('usager', 'benevole', 'gestionnaire', 'comptable', 'administrateur'),
+      type: DataTypes.ENUM('usager', 'benevole', 'agent', 'gestionnaire', 'comptable', 'administrateur'),
       allowNull: true,
       comment: 'Role specifique pour cette structure (null = utilise role global)'
     },

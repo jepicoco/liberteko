@@ -422,14 +422,15 @@ function renderPaymentModes() {
     btn.dataset.modeId = mode.id;
     btn.onclick = () => selectPaymentMode(mode);
 
-    // Icone basee sur le code
+    // Icone basee sur le code normalise du libelle
+    const code = modeCode(mode);
     let icon = 'credit-card';
-    if (mode.code === 'especes' || mode.code === 'cash') icon = 'cash';
-    else if (mode.code === 'cb' || mode.code === 'carte') icon = 'credit-card-2-front';
-    else if (mode.code === 'cheque') icon = 'file-text';
-    else if (mode.code === 'virement') icon = 'bank';
+    if (code === 'especes') icon = 'cash';
+    else if (code === 'carte_bancaire') icon = 'credit-card-2-front';
+    else if (code === 'cheque') icon = 'file-text';
+    else if (code === 'virement') icon = 'bank';
 
-    btn.innerHTML = `<i class="bi bi-${icon}"></i>${mode.nom}`;
+    btn.innerHTML = `<i class="bi bi-${icon}"></i>${escapeHtml(mode.libelle || mode.nom || '')}`;
     container.appendChild(btn);
   });
 }
@@ -444,7 +445,7 @@ function selectPaymentMode(mode) {
 
   // Afficher zone especes si necessaire
   const cashZone = document.getElementById('cash-zone');
-  const isEspeces = mode.code === 'especes' || mode.code === 'cash';
+  const isEspeces = modeCode(mode) === 'especes';
   cashZone.classList.toggle('visible', isEspeces);
 
   if (!isEspeces) {
@@ -530,6 +531,21 @@ function createProductButton(label, price, onClick) {
   return btn;
 }
 
+/**
+ * Code normalise d'un mode de paiement a partir de son libelle (ModePaiement n'a pas de colonne code)
+ * @returns {'especes'|'cheque'|'carte_bancaire'|'virement'|'prelevement'|'autre'|null}
+ */
+function modeCode(mode) {
+  if (!mode) return null;
+  const v = String(mode.code || mode.libelle || mode.nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/esp|cash|liquide/.test(v)) return 'especes';
+  if (/cheq|chq/.test(v)) return 'cheque';
+  if (/carte|\bcb\b|bancaire|tpe|sumup/.test(v)) return 'carte_bancaire';
+  if (/vir/.test(v)) return 'virement';
+  if (/prel|sepa/.test(v)) return 'prelevement';
+  return 'autre';
+}
+
 async function addCotisationToCart(tarif) {
   let price = tarif.montant_base;
 
@@ -537,8 +553,8 @@ async function addCotisationToCart(tarif) {
   if (state.currentMember) {
     try {
       const response = await apiAdmin.post('/api/tarification/simuler', {
-        utilisateurId: state.currentMember.id,
-        tarifCotisationId: tarif.id
+        utilisateur_id: state.currentMember.id,
+        tarif_cotisation_id: tarif.id
       });
       if (response && response.calcul) {
         price = response.calcul.montant_final;
@@ -613,7 +629,7 @@ function renderCart() {
   totalEl.textContent = formatMoney(total);
 
   // Mettre a jour le rendu si especes selectionne
-  if (state.selectedPaymentMode?.code === 'especes' || state.selectedPaymentMode?.code === 'cash') {
+  if (modeCode(state.selectedPaymentMode) === 'especes') {
     updateCashDisplay();
   }
 }
@@ -664,7 +680,7 @@ function updateValidateButton() {
   let canValidate = state.cart.length > 0 && state.selectedPaymentMode;
 
   // Si especes, verifier que le montant est suffisant
-  if (state.selectedPaymentMode?.code === 'especes' || state.selectedPaymentMode?.code === 'cash') {
+  if (modeCode(state.selectedPaymentMode) === 'especes') {
     canValidate = canValidate && state.cashReceived >= total;
   }
 
@@ -682,37 +698,40 @@ async function validateTransaction() {
   try {
     showLoading();
 
-    // Creer les mouvements de caisse
+    const modePaiement = modeCode(state.selectedPaymentMode);
+
+    // Pour chaque ligne : la cotisation est creee d'abord (si elle echoue, rien n'est encaisse), puis le mouvement de caisse
     for (const item of state.cart) {
+      let cotisationId = null;
+      if (item.type === 'cotisation') {
+        if (!item.utilisateurId || !item.tarifId) {
+          throw new Error('Selectionnez un usager avant d\'encaisser une cotisation');
+        }
+        const creation = await apiAdmin.post('/api/tarification/creer', {
+          utilisateur_id: item.utilisateurId,
+          tarif_cotisation_id: item.tarifId,
+          mode_paiement: modePaiement,
+          mode_paiement_id: state.selectedPaymentMode.id
+        });
+        cotisationId = creation?.data?.id || creation?.cotisation?.id || creation?.id || null;
+      }
+
       const mouvementData = {
         type_mouvement: 'entree',
         categorie: item.category || 'autre',
         montant: item.price,
-        mode_paiement_id: state.selectedPaymentMode.id,
+        mode_paiement: modePaiement,
         libelle: item.label,
-        utilisateur_concerne_id: item.utilisateurId || state.currentMember?.id || null
+        utilisateur_id: item.utilisateurId || state.currentMember?.id || null,
+        cotisation_id: cotisationId
       };
 
       await apiAdmin.post(`/api/caisses/sessions/${state.currentSession.id}/mouvements`, mouvementData);
-
-      // Si c'est une cotisation, creer aussi la cotisation
-      if (item.type === 'cotisation' && item.utilisateurId && item.tarifId) {
-        try {
-          await apiAdmin.post('/api/tarification/creer', {
-            utilisateurId: item.utilisateurId,
-            tarifCotisationId: item.tarifId,
-            modePaiementId: state.selectedPaymentMode.id
-          });
-        } catch (cotError) {
-          console.error('Erreur creation cotisation:', cotError);
-          // Continuer quand meme
-        }
-      }
     }
 
     // Ajouter a l'historique
     const memberName = state.currentMember ? `${state.currentMember.prenom} ${state.currentMember.nom}` : 'Sans usager';
-    addHistory('success', `Transaction: ${formatMoney(total)}`, `${memberName} - ${state.selectedPaymentMode.nom}`);
+    addHistory('success', `Transaction: ${formatMoney(total)}`, `${memberName} - ${state.selectedPaymentMode.libelle || state.selectedPaymentMode.nom || ''}`);
 
     // Mettre a jour les stats
     state.sessionStats.entrees += total;

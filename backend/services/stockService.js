@@ -639,11 +639,14 @@ async function entrerEnStock(typeArticle, articleId, data = {}, ctx = {}) {
 
     let numero = await Exemplaire.getNextNumeroExemplaire(articleId);
     const crees = [];
+    const exemplaireService = require('./exemplaireService');
     for (let i = 0; i < quantite; i++) {
+      const numeroCourant = numero++;
+      const codeBarre = codes[i] || await exemplaireService.genererCodeExemplaire(def.type, article, numeroCourant, { transaction });
       const exemplaire = await Exemplaire.create({
         [def.fk]: articleId,
-        numero_exemplaire: numero++,
-        code_barre: codes[i] || null,
+        numero_exemplaire: numeroCourant,
+        code_barre: codeBarre,
         etat: data.etat || 'bon',
         notes: data.notes || null,
         emplacement_id: data.emplacement_id || null,

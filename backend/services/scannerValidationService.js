@@ -235,6 +235,10 @@ async function validateEmprunt({ utilisateurId, articleId, articleType, structur
       if (reservationResult.isCurrentUser) {
         // Reservation par l'usager courant - info positive
         result.info = `Article reserv\u00e9 par vous. La reservation sera convertie en emprunt.`;
+      } else if (disponibilite.nb_disponibles > 0 && !exemplaireId) {
+        // Une reservation immobilise un seul exemplaire : d'autres sont disponibles, le pret se fait dessus
+        result.info = `Un exemplaire est r\u00e9serv\u00e9 pour ${reservationResult.reservedBy?.prenom || ''} ${reservationResult.reservedBy?.nom || ''} ; ${disponibilite.nb_disponibles} autre(s) disponible(s)`;
+        reservationResult.autresExemplairesDisponibles = disponibilite.nb_disponibles;
       } else {
         // Reservation par un autre - avertissement outrepassable
         result.warnings.push({
@@ -405,7 +409,7 @@ async function checkReservation(utilisateurId, articleType, articleId) {
   };
 
   try {
-    const foreignKey = `${articleType}_id`;
+    const foreignKey = articleType === 'disque' ? 'cd_id' : `${articleType}_id`;
 
     // Chercher une reservation active (en_attente ou prete)
     const reservation = await Reservation.findOne({
@@ -691,7 +695,7 @@ async function getUserStatus(utilisateurId, structureId) {
     const emprunts = await Emprunt.findAll({
       where: {
         utilisateur_id: utilisateurId,
-        statut: 'en_cours'
+        statut: { [Op.in]: ['en_cours', 'en_retard'] }
       },
       include: [
         { model: Jeu, as: 'jeu', attributes: ['id', 'titre'] },
@@ -823,13 +827,13 @@ async function getReturnInfo(articleType, articleId, structureId, exemplaireId =
     let emprunt = null;
     if (exemplaireId) {
       emprunt = await Emprunt.findOne({
-        where: { [exemplaireFk]: exemplaireId, statut: 'en_cours' },
+        where: { [exemplaireFk]: exemplaireId, statut: { [Op.in]: ['en_cours', 'en_retard'] } },
         include: includeUtilisateur
       });
     }
     if (!emprunt) {
       emprunt = await Emprunt.findOne({
-        where: { [foreignKey]: articleId, statut: 'en_cours' },
+        where: { [foreignKey]: articleId, statut: { [Op.in]: ['en_cours', 'en_retard'] } },
         order: [['date_emprunt', 'ASC']],
         include: includeUtilisateur
       });
@@ -916,7 +920,7 @@ async function getReturnInfo(articleType, articleId, structureId, exemplaireId =
     const autresEmprunts = await Emprunt.findAll({
       where: {
         utilisateur_id: utilisateur.id,
-        statut: 'en_cours',
+        statut: { [Op.in]: ['en_cours', 'en_retard'] },
         id: { [Op.ne]: emprunt.id }
       },
       include: [
@@ -974,7 +978,7 @@ async function getReturnInfo(articleType, articleId, structureId, exemplaireId =
     // Verifier si l'article retourne est reserve par quelqu'un d'autre
     const reservationArticle = await Reservation.findOne({
       where: {
-        [`${articleType}_id`]: articleId,
+        [articleType === 'disque' ? 'cd_id' : `${articleType}_id`]: articleId,
         statut: { [Op.in]: ['en_attente', 'prete'] }
       },
       include: [{
@@ -1037,7 +1041,7 @@ async function getUserSummary(utilisateurId, structureId) {
     const empruntsCount = await Emprunt.count({
       where: {
         utilisateur_id: utilisateurId,
-        statut: 'en_cours'
+        statut: { [Op.in]: ['en_cours', 'en_retard'] }
       }
     });
 

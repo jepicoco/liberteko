@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const { verifyToken } = require('../middleware/auth');
+const { isBenevole, isAgent } = require('../middleware/checkRole');
 const prolongationController = require('../controllers/prolongationController');
 
 // Middleware d'authentification admin pour toutes les routes
-router.use(verifyToken);
+router.use(verifyToken, isBenevole());
 
 // GET /api/prolongations - Liste des demandes de prolongation
 router.get('/', prolongationController.getAll);
@@ -16,12 +17,12 @@ router.get('/stats', prolongationController.getStats);
 router.get('/:id', prolongationController.getById);
 
 // POST /api/prolongations/:id/valider - Valider une demande
-router.post('/:id/valider', prolongationController.valider);
+router.post('/:id/valider', isAgent(), prolongationController.valider);
 
 // POST /api/prolongations/:id/refuser - Refuser une demande
-router.post('/:id/refuser', prolongationController.refuser);
+router.post('/:id/refuser', isAgent(), prolongationController.refuser);
 
 // DELETE /api/prolongations/:id - Supprimer une prolongation (admin uniquement)
-router.delete('/:id', prolongationController.remove);
+router.delete('/:id', isAgent(), prolongationController.remove);
 
 module.exports = router;

@@ -246,20 +246,20 @@ module.exports = (sequelize) => {
    * Marque l'exemplaire comme sorti (V2)
    * Ou l'article si mode legacy
    */
-  ArticleSortie.prototype.marquerSorti = async function(lotSortie) {
+  ArticleSortie.prototype.marquerSorti = async function(lotSortie, transaction = null) {
     // V2: Marquer l'exemplaire
     if (this.type_exemplaire && this.exemplaire_id) {
-      const exemplaire = await this.getExemplaire();
+      const exemplaire = await this.getExemplaire({ transaction });
       if (!exemplaire) return;
 
       // Sauvegarder le statut precedent pour restauration
       this.statut_precedent = exemplaire.statut;
       this.etat_avant_sortie = exemplaire.etat;
-      await this.save();
+      await this.save({ transaction });
 
-      // Mettre a jour l'exemplaire
+      // Mettre a jour l'exemplaire (le statut de la notice est derive par hook)
       exemplaire.statut = 'sorti';
-      await exemplaire.save();
+      await exemplaire.save({ transaction });
       return;
     }
 
@@ -281,8 +281,8 @@ module.exports = (sequelize) => {
    * Alias pour retrocompatibilite
    * @deprecated Utiliser marquerSorti
    */
-  ArticleSortie.prototype.marquerArticleSorti = async function(lotSortie) {
-    return this.marquerSorti(lotSortie);
+  ArticleSortie.prototype.marquerArticleSorti = async function(lotSortie, transaction = null) {
+    return this.marquerSorti(lotSortie, transaction);
   };
 
   /**

@@ -1,4 +1,4 @@
-const { Emprunt, Utilisateur, Jeu, Livre, Film, Disque, Reservation, Structure, sequelize } = require('../models');
+const { Emprunt, Utilisateur, Jeu, Livre, Film, Disque, Reservation, Structure, Cotisation, sequelize } = require('../models');
 const { Op, Transaction } = require('sequelize');
 const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
@@ -10,10 +10,10 @@ const { safeErrorMessage } = require('../utils/httpError');
 
 // Configuration des modules pour l'emprunt multi-collection
 const EMPRUNT_MODULES = {
-  jeu: { model: Jeu, foreignKey: 'jeu_id', exemplaireFk: 'exemplaire_jeu_id', module: 'ludotheque' },
-  livre: { model: Livre, foreignKey: 'livre_id', exemplaireFk: 'exemplaire_livre_id', module: 'bibliotheque' },
-  film: { model: Film, foreignKey: 'film_id', exemplaireFk: 'exemplaire_film_id', module: 'filmotheque' },
-  disque: { model: Disque, foreignKey: 'disque_id', exemplaireFk: 'exemplaire_disque_id', module: 'discotheque' }
+  jeu: { model: Jeu, foreignKey: 'jeu_id', reservationFk: 'jeu_id', exemplaireFk: 'exemplaire_jeu_id', module: 'ludotheque' },
+  livre: { model: Livre, foreignKey: 'livre_id', reservationFk: 'livre_id', exemplaireFk: 'exemplaire_livre_id', module: 'bibliotheque' },
+  film: { model: Film, foreignKey: 'film_id', reservationFk: 'film_id', exemplaireFk: 'exemplaire_film_id', module: 'filmotheque' },
+  disque: { model: Disque, foreignKey: 'disque_id', reservationFk: 'cd_id', exemplaireFk: 'exemplaire_disque_id', module: 'discotheque' }
 };
 
 /**
@@ -23,13 +23,27 @@ const EMPRUNT_MODULES = {
 const getAllEmprunts = async (req, res) => {
   try {
     // Support adherent_id pour rétrocompatibilité frontend, mais utiliser utilisateur_id
-    const { statut, adherent_id, utilisateur_id, jeu_id, page = 1, limit = 50 } = req.query;
+    const { statut, adherent_id, utilisateur_id, jeu_id, livre_id, film_id, disque_id, module, page = 1, limit = 50 } = req.query;
     const offset = (page - 1) * limit;
 
     const where = {};
 
+    // statut unique ou liste separee par des virgules (ex. en_cours,en_retard)
     if (statut) {
-      where.statut = statut;
+      const statuts = String(statut).split(',').map(s => s.trim()).filter(Boolean);
+      where.statut = statuts.length > 1 ? { [Op.in]: statuts } : statuts[0];
+    }
+
+    if (livre_id) where.livre_id = livre_id;
+    if (film_id) where.film_id = film_id;
+    if (disque_id) where.cd_id = disque_id;
+
+    // Filtre par module : emprunts portant un article de ce type
+    const moduleFk = { ludotheque: 'jeu_id', bibliotheque: 'livre_id', filmotheque: 'film_id', discotheque: 'cd_id' }[module];
+    if (moduleFk) where[moduleFk] = { [Op.ne]: null };
+
+    if (req.structureId) {
+      where[Op.and] = [...(where[Op.and] || []), { [Op.or]: [{ structure_id: req.structureId }, { structure_id: null }] }];
     }
 
     // Utiliser utilisateur_id (ou adherent_id pour rétrocompatibilité)
@@ -49,10 +63,10 @@ const getAllEmprunts = async (req, res) => {
           model: Utilisateur,
           as: 'utilisateur'
         },
-        {
-          model: Jeu,
-          as: 'jeu'
-        }
+        { model: Jeu, as: 'jeu', required: false },
+        { model: Livre, as: 'livre', required: false },
+        { model: Film, as: 'film', required: false },
+        { model: Disque, as: 'disque', required: false }
       ],
       limit: parseInt(limit),
       offset: parseInt(offset),
@@ -98,10 +112,10 @@ const getEmpruntById = async (req, res) => {
           model: Utilisateur,
           as: 'utilisateur'
         },
-        {
-          model: Jeu,
-          as: 'jeu'
-        }
+        { model: Jeu, as: 'jeu', required: false },
+        { model: Livre, as: 'livre', required: false },
+        { model: Film, as: 'film', required: false },
+        { model: Disque, as: 'disque', required: false }
       ]
     });
 
@@ -209,12 +223,45 @@ const createEmprunt = async (req, res) => {
       });
     }
 
+    // Cotisation obligatoire selon la politique de la structure (outrepassable par le personnel, trace)
+    if (req.structureId) {
+      const structurePret = await Structure.findByPk(req.structureId, { transaction });
+      if (structurePret && structurePret.cotisation_obligatoire && Cotisation) {
+        const maintenant = new Date();
+        const cotisationValide = await Cotisation.findOne({
+          where: {
+            utilisateur_id: userId,
+            statut: 'en_cours',
+            periode_debut: { [Op.lte]: maintenant },
+            periode_fin: { [Op.gte]: maintenant },
+            [Op.or]: [{ structure_id: req.structureId }, { structure_id: null }]
+          },
+          transaction
+        });
+        const adhesionValide = utilisateur.date_fin_adhesion && new Date(utilisateur.date_fin_adhesion) >= maintenant;
+        if (!cotisationValide && !adhesionValide) {
+          if (!force_override) {
+            await transaction.rollback();
+            return res.status(403).json({
+              error: 'Cotisation requise',
+              code: 'COTISATION_REQUISE',
+              message: 'Aucune cotisation valide pour cet usager : la structure exige une cotisation pour emprunter',
+              canOverride: true
+            });
+          }
+          logger.warn('[Emprunt] Pret sans cotisation valide autorise par outrepassement', {
+            utilisateur_id: userId, operateur_id: req.user?.id, structure_id: req.structureId, article: `${itemType}#${itemId}`
+          });
+        }
+      }
+    }
+
     // Vérifier les limites d'emprunt AVANT le verrouillage
     const limitValidation = await limiteEmpruntService.validateEmpruntLimits(
       userId,
       moduleConfig.module,
       itemId,
-      { skipWarnings: force_override }
+      { skipWarnings: force_override, structureId: req.structureId || null }
     );
 
     // Si des limites bloquantes sont atteintes
@@ -287,6 +334,7 @@ const createEmprunt = async (req, res) => {
       date_emprunt: new Date(),
       date_retour_prevue: dateRetourPrevue,
       statut: 'en_cours',
+      structure_id: req.structureId || item.structure_id || null,
       commentaire
     };
 
@@ -312,10 +360,7 @@ const createEmprunt = async (req, res) => {
 
     // Déclencher l'événement de création d'emprunt (hors transaction)
     try {
-      // Pour rétrocompat, passer jeu si c'est un jeu
-      if (itemType === 'jeu') {
-        await eventTriggerService.triggerEmpruntCreated(emprunt, utilisateur, item);
-      }
+      await eventTriggerService.triggerEmpruntCreated(emprunt, utilisateur, item);
     } catch (eventError) {
       logger.error('Erreur déclenchement événement:', eventError);
       // Ne pas bloquer la création si l'événement échoue
@@ -441,8 +486,8 @@ const retourEmprunt = async (req, res) => {
 
     // Verifier si le controle de retour est obligatoire pour cette structure
     let controleObligatoire = true; // Par defaut
-    const structureId = emprunt.structure_id || 1;
-    const structure = await Structure.findByPk(structureId, { transaction });
+    const structureId = emprunt.structure_id || item?.structure_id || req.structureId || null;
+    const structure = structureId ? await Structure.findByPk(structureId, { transaction }) : null;
     if (structure && structure.controle_retour_obligatoire !== undefined) {
       controleObligatoire = structure.controle_retour_obligatoire;
     }
@@ -616,7 +661,7 @@ const traiterRetourAvecReservation = async (req, res) => {
     // Recuperer la prochaine reservation en attente avec verrou
     const nextReservation = await Reservation.findOne({
       where: {
-        [`${itemType}_id`]: item.id,
+        [EMPRUNT_MODULES[itemType].reservationFk]: item.id,
         statut: 'en_attente'
       },
       order: [['position_queue', 'ASC'], ['date_creation', 'ASC']],
@@ -964,7 +1009,7 @@ const getLimitesSummary = async (req, res) => {
       });
     }
 
-    const summary = await limiteEmpruntService.getLimitsSummary(utilisateurId, module);
+    const summary = await limiteEmpruntService.getLimitsSummary(utilisateurId, module, req.structureId || null);
 
     res.json({
       utilisateurId: parseInt(utilisateurId),
@@ -1011,7 +1056,8 @@ const validerLimites = async (req, res) => {
     const validation = await limiteEmpruntService.validateEmpruntLimits(
       userId,
       moduleConfig.module,
-      itemId
+      itemId,
+      { structureId: req.structureId || null }
     );
 
     res.json({

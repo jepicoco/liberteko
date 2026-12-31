@@ -1,10 +1,25 @@
-const { Utilisateur, Emprunt, Jeu, Cotisation, UtilisateurArchive, ArchiveAccessLog, TagUtilisateur, UtilisateurTag, sequelize } = require('../models');
+const { Utilisateur, Emprunt, Jeu, Cotisation, UtilisateurArchive, ArchiveAccessLog, TagUtilisateur, UtilisateurTag, Foyer, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const emailService = require('../services/emailService');
 const eventTriggerService = require('../services/eventTriggerService');
 const familleService = require('../services/familleService');
 const logger = require('../utils/logger');
+const auditLogger = require('../utils/auditLogger');
 const { safeErrorMessage } = require('../utils/httpError');
+const { ROLE_HIERARCHY } = require('../constants/roles');
+
+/**
+ * Role qu'un appelant peut attribuer : jamais au-dessus du sien, 'administrateur' reserve aux administrateurs.
+ * Retourne null si le role demande est refuse, undefined si aucun role demande.
+ */
+function roleAutorise(appelant, roleDemande) {
+  if (!roleDemande) return undefined;
+  if (!(roleDemande in ROLE_HIERARCHY)) return null;
+  const niveauAppelant = ROLE_HIERARCHY[appelant?.role] ?? 0;
+  if (ROLE_HIERARCHY[roleDemande] > niveauAppelant) return null;
+  if (roleDemande === 'administrateur' && appelant?.role !== 'administrateur') return null;
+  return roleDemande;
+}
 
 /**
  * Get all utilisateurs with optional filters
@@ -178,7 +193,7 @@ const createUtilisateur = async (req, res) => {
       date_inscription: date_inscription || new Date(),
       date_fin_cotisation,
       statut: statut || 'actif',
-      role: role || 'usager',
+      role: roleAutorise(req.user, role) || 'usager',
       photo: photo || null,
       date_fin_adhesion_association: date_fin_adhesion_association || null,
       notes,
@@ -292,7 +307,23 @@ const updateUtilisateur = async (req, res) => {
     if (date_inscription !== undefined) utilisateur.date_inscription = date_inscription;
     if (date_fin_cotisation !== undefined) utilisateur.date_fin_cotisation = date_fin_cotisation;
     if (statut) utilisateur.statut = statut;
-    if (role) utilisateur.role = role;
+    if (role && role !== utilisateur.role) {
+      const nouveauRole = roleAutorise(req.user, role);
+      if (nouveauRole === null) {
+        return res.status(403).json({
+          error: 'Role non autorise',
+          message: 'Vous ne pouvez pas attribuer un role superieur au votre'
+        });
+      }
+      if (ROLE_HIERARCHY[utilisateur.role] > ROLE_HIERARCHY[req.user.role]) {
+        return res.status(403).json({
+          error: 'Role non autorise',
+          message: 'Vous ne pouvez pas modifier le role d\'un utilisateur de niveau superieur au votre'
+        });
+      }
+      auditLogger.roleChanged({ adminId: req.user.id, adminEmail: req.user.email, targetUserId: utilisateur.id, targetEmail: utilisateur.email, ancienRole: utilisateur.role, nouveauRole, ip: req.ip });
+      utilisateur.role = nouveauRole;
+    }
     if (photo !== undefined) utilisateur.photo = photo;
     if (date_fin_adhesion_association !== undefined) utilisateur.date_fin_adhesion_association = date_fin_adhesion_association;
     if (notes !== undefined) utilisateur.notes = notes;
@@ -394,6 +425,16 @@ const deleteUtilisateur = async (req, res) => {
       return res.status(400).json({
         error: 'Cannot archive',
         message: `Impossible d'archiver : ${activeEmprunts} emprunt(s) en cours. Veuillez d'abord cloturer tous les emprunts.`
+      });
+    }
+
+    // Responsable principal d'un foyer : transferer la responsabilite avant l'archivage
+    const foyersResponsable = Foyer ? await Foyer.count({ where: { responsable_principal_id: id }, transaction }) : 0;
+    if (foyersResponsable > 0) {
+      await transaction.rollback();
+      return res.status(400).json({
+        error: 'Cannot archive',
+        message: `Impossible d'archiver : cet usager est responsable principal de ${foyersResponsable} foyer(s). Transferez la responsabilite ou retirez les membres du foyer avant l'archivage.`
       });
     }
 
@@ -833,7 +874,7 @@ const getFamille = async (req, res) => {
     res.json(famille);
   } catch (error) {
     logger.error('Erreur getFamille:', error);
-    res.status(error.message.includes('non trouve') ? 404 : 500).json({
+    res.status(/non trouv/i.test(error.message) ? 404 : 500).json({
       message: error.message
     });
   }
@@ -875,7 +916,7 @@ const ajouterEnfant = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur ajouterEnfant:', error);
-    res.status(error.message.includes('non trouve') ? 404 : 400).json({
+    res.status(/non trouv/i.test(error.message) ? 404 : 400).json({
       message: error.message
     });
   }
@@ -896,7 +937,7 @@ const retirerEnfant = async (req, res) => {
     });
   } catch (error) {
     logger.error('Erreur retirerEnfant:', error);
-    res.status(error.message.includes('non trouve') ? 404 : 400).json({
+    res.status(/non trouv/i.test(error.message) ? 404 : 400).json({
       message: error.message
     });
   }
