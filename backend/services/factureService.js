@@ -11,24 +11,26 @@ class FactureService {
   /**
    * Génère un nouveau numéro de facture
    */
-  static async genererNumero(type = 'facture') {
+  static async genererNumero(type = 'facture', transaction = null) {
     const prefixe = type === 'avoir' ? 'AVO' : type === 'proforma' ? 'PRO' : 'FAC';
     const annee = new Date().getFullYear();
 
-    // Utiliser le compteur dédié
-    const [rows] = await sequelize.query(
-      `UPDATE compteurs_factures
-       SET dernier_numero = dernier_numero + 1, updated_at = NOW()
-       WHERE type_document = ? AND annee = ?`,
-      { replacements: [type, annee] }
+    // Compteur dédié par type et par année, créé à la volée au changement d'année.
+    // L'incrément et la lecture se font en une seule instruction atomique
+    // (LAST_INSERT_ID) : pas de collision entre deux créations concurrentes.
+    await sequelize.query(
+      `INSERT INTO compteurs_factures (type_document, annee, dernier_numero, created_at, updated_at)
+       VALUES (?, ?, LAST_INSERT_ID(1), NOW(), NOW())
+       ON DUPLICATE KEY UPDATE dernier_numero = LAST_INSERT_ID(dernier_numero + 1), updated_at = NOW()`,
+      { replacements: [type, annee], transaction }
     );
 
-    const [compteur] = await sequelize.query(
-      `SELECT dernier_numero FROM compteurs_factures WHERE type_document = ? AND annee = ?`,
-      { replacements: [type, annee], type: sequelize.QueryTypes.SELECT }
+    const [row] = await sequelize.query(
+      'SELECT LAST_INSERT_ID() AS sequence',
+      { type: sequelize.QueryTypes.SELECT, transaction }
     );
 
-    const sequence = compteur?.dernier_numero || 1;
+    const sequence = Number(row?.sequence) || 1;
     return `${prefixe}-${annee}-${String(sequence).padStart(6, '0')}`;
   }
 
